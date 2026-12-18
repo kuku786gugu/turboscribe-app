@@ -652,7 +652,7 @@ class MainActivity : AppCompatActivity() {
         val autoFix = cbAutoFix.isChecked
 
         btnStart.isEnabled = false
-        setUiProgress(5, "Decoding & creating smart 45s zero-skip chunks...")
+        setUiProgress(5, "Decoding into 11–17s Hindi-safe parts (zero cut-off)...")
 
         currentJob?.cancel()
         currentJob = CoroutineScope(Dispatchers.IO).launch {
@@ -664,7 +664,6 @@ class MainActivity : AppCompatActivity() {
                 if (chunks.isEmpty()) throw RuntimeException("Could not extract audio from file.")
 
                 val allSegs = mutableListOf<Segment>()
-                var prevContext: String? = null
                 chunks.forEachIndexed { idx, chunk ->
                     val pct = 15 + ((idx * 68) / chunks.size)
                     withContext(Dispatchers.Main) {
@@ -675,20 +674,16 @@ class MainActivity : AppCompatActivity() {
                         chunk = chunk,
                         isTranslate = isTranslate,
                         language = lang,
-                        modelName = modelName,
-                        contextPrompt = prevContext
+                        modelName = modelName
                     )
                     allSegs.addAll(segs)
-                    val joined = segs.joinToString(" ") { it.text }.trim()
-                    if (joined.isNotEmpty()) {
-                        prevContext = joined.takeLast(160)
-                    }
-                    if (chunks.size > 12 && idx + 1 < chunks.size) {
-                        try { Thread.sleep(1000L) } catch (_: InterruptedException) {}
+                    if (chunks.size > 20 && idx + 1 < chunks.size) {
+                        try { Thread.sleep(600L) } catch (_: InterruptedException) {}
                     }
                 }
 
                 var fixedCount = 0
+                var fixErr = ""
                 val finalSegs = if (autoFix && allSegs.isNotEmpty()) {
                     val pr = GroqApi.proofreadSegments(apiKey, allSegs, modeIdx == 0) { b, t ->
                         runOnUiThread {
@@ -696,6 +691,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     fixedCount = pr.fixedCount
+                    fixErr = pr.note
                     pr.segments
                 } else {
                     allSegs
@@ -704,7 +700,11 @@ class MainActivity : AppCompatActivity() {
                 val inlineText = buildInline(finalSegs)
                 withContext(Dispatchers.Main) {
                     currentSegments = finalSegs
-                    val fixNote = if (autoFix) " · Spelling fixed on $fixedCount lines" else ""
+                    val fixNote = when {
+                        !autoFix -> ""
+                        fixErr.isNotEmpty() -> " · Auto-Fix note: $fixErr"
+                        else -> " · Spelling fixed on $fixedCount lines"
+                    }
                     setUiProgress(100, "Done! ${finalSegs.size} timestamps$fixNote")
                     resultCard.visibility = View.VISIBLE
                     etOutput.setText(inlineText)

@@ -10,19 +10,57 @@ import java.util.UUID
 
 data class Segment(var start: Double, var end: Double, var text: String)
 
-data class ProofreadResult(val segments: List<Segment>, val fixedCount: Int)
+data class ProofreadResult(val segments: List<Segment>, val fixedCount: Int, val note: String = "")
 
 object GroqApi {
+
+    // Known Whisper phantom outro/silence hallucinations (Hindi + English)
+    private val hallucinationPatterns = listOf(
+        "प्रशान देखाया जाता है",
+        "प्रसारण दिखाया जाता है",
+        "प्रशंसक दिखाया जाता है",
+        "दिखाया जाता है।",
+        "सब्सक्राइब करें",
+        "सब्सक्राइब करना न भूलें",
+        "चैनल को सब्सक्राइब",
+        "वीडियो देखने के लिए धन्यवाद",
+        "देखने के लिए धन्यवाद",
+        "thanks for watching",
+        "thank you for watching",
+        "please subscribe",
+        "amara.org",
+        "subtitles by"
+    )
+
+    private fun isHallucination(text: String, noSpeechProb: Double, avgLogProb: Double, compressionRatio: Double): Boolean {
+        val clean = text.trim()
+        if (clean.isEmpty()) return true
+        // Whisper itself signals high probability of no speech or repetition loop
+        if (noSpeechProb >= 0.65) return true
+        if (compressionRatio >= 2.4) return true
+        if (avgLogProb < -1.15 && noSpeechProb >= 0.35) return true
+
+        val lower = clean.lowercase()
+        // Short phantom outro phrase
+        if (clean.length <= 45) {
+            for (pat in hallucinationPatterns) {
+                if (lower.contains(pat.lowercase())) return true
+            }
+            if (clean == "धन्यवाद।" || clean == "धन्यवाद" || clean == "शुक्रिया।" || clean == "शुक्रिया") {
+                if (noSpeechProb >= 0.25) return true
+            }
+        }
+        return false
+    }
 
     fun transcribeChunkWithGuard(
         apiKey: String,
         chunk: AudioChunk,
         isTranslate: Boolean,
         language: String?,
-        modelName: String,
-        contextPrompt: String?
+        modelName: String
     ): List<Segment> {
-        val primary = transcribeChunkRaw(
+        return transcribeChunkRaw(
             apiKey = apiKey,
             wavFile = chunk.file,
             offsetSec = chunk.offsetSec,
@@ -30,44 +68,8 @@ object GroqApi {
             isTranslate = isTranslate,
             language = language,
             modelName = modelName,
-            temperature = "0",
-            contextPrompt = contextPrompt
+            temperature = "0"
         )
-
-        // Gap guard: if a >=15s chunk returned very little text or huge missing span, retry once with alternate model/temp
-        if (!isTranslate && chunk.durationSec >= 15.0) {
-            val totalChars = primary.sumOf { it.text.length }
-            val coveredSpan = if (primary.isNotEmpty()) {
-                (primary.last().end - primary.first().start).coerceAtLeast(0.0)
-            } else 0.0
-            val looksDropped = primary.isEmpty() ||
-                totalChars < 20 ||
-                (chunk.durationSec >= 25.0 && coveredSpan < chunk.durationSec * 0.45)
-
-            if (looksDropped) {
-                val altModel = if (modelName == "whisper-large-v3") "whisper-large-v3-turbo" else "whisper-large-v3"
-                val retry = try {
-                    transcribeChunkRaw(
-                        apiKey = apiKey,
-                        wavFile = chunk.file,
-                        offsetSec = chunk.offsetSec,
-                        chunkDurSec = chunk.durationSec,
-                        isTranslate = false,
-                        language = language,
-                        modelName = altModel,
-                        temperature = "0.2",
-                        contextPrompt = contextPrompt
-                    )
-                } catch (_: Exception) {
-                    emptyList()
-                }
-                val retryChars = retry.sumOf { it.text.length }
-                if (retryChars > totalChars) {
-                    return retry
-                }
-            }
-        }
-        return primary
     }
 
     private fun transcribeChunkRaw(
@@ -78,8 +80,7 @@ object GroqApi {
         isTranslate: Boolean,
         language: String?,
         modelName: String,
-        temperature: String,
-        contextPrompt: String?
+        temperature: String
     ): List<Segment> {
         val endpoint = if (isTranslate) {
             "https://api.groq.com/openai/v1/audio/translations"
@@ -88,8 +89,8 @@ object GroqApi {
         }
         val model = if (isTranslate) "whisper-large-v3" else modelName
 
-        var lastError: String = ""
-        for (attempt in 1..4) {
+        var lastError = ""
+        for (attempt in 1..6) {
             val boundary = "----TSPro" + UUID.randomUUID().toString().replace("-", "")
             val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -114,9 +115,6 @@ object GroqApi {
                 if (!isTranslate && !language.isNullOrBlank() && language != "auto") {
                     addField("language", language)
                 }
-                if (!contextPrompt.isNullOrBlank()) {
-                    addField("prompt", contextPrompt.takeLast(180))
-                }
                 out.writeBytes("--$boundary\r\n")
                 out.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"${wavFile.name}\"\r\n")
                 out.writeBytes("Content-Type: audio/wav\r\n\r\n")
@@ -132,9 +130,9 @@ object GroqApi {
             conn.disconnect()
 
             if (code == 429 || code in 500..599) {
-                val waitSec = retryAfterHdr?.toLongOrNull()?.coerceIn(2L, 30L) ?: (attempt * 4L)
+                val waitSec = retryAfterHdr?.toLongOrNull()?.coerceIn(2L, 35L) ?: (attempt * 4L)
                 lastError = "Groq API ($code): rate-limited/server busy"
-                if (attempt < 4) {
+                if (attempt < 6) {
                     try { Thread.sleep(waitSec * 1000L) } catch (_: InterruptedException) {}
                     continue
                 }
@@ -155,7 +153,10 @@ object GroqApi {
                 for (i in 0 until segs.length()) {
                     val s = segs.getJSONObject(i)
                     val txt = s.optString("text", "").trim()
-                    if (txt.isNotEmpty()) {
+                    val noSpeech = s.optDouble("no_speech_prob", 0.0)
+                    val avgLogProb = s.optDouble("avg_logprob", -0.2)
+                    val compRatio = s.optDouble("compression_ratio", 1.0)
+                    if (!isHallucination(txt, noSpeech, avgLogProb, compRatio)) {
                         val st = s.optDouble("start", 0.0).coerceIn(0.0, chunkDurSec)
                         val en = s.optDouble("end", st + 2.0).coerceIn(st, chunkDurSec + 2.0)
                         result.add(Segment(start = st + offsetSec, end = en + offsetSec, text = txt))
@@ -163,7 +164,7 @@ object GroqApi {
                 }
             } else {
                 val full = json.optString("text", "").trim()
-                if (full.isNotEmpty()) {
+                if (!isHallucination(full, 0.0, -0.2, 1.0)) {
                     result.add(Segment(offsetSec, offsetSec + chunkDurSec, full))
                 }
             }
@@ -180,21 +181,20 @@ object GroqApi {
     ): ProofreadResult {
         if (segments.isEmpty()) return ProofreadResult(segments, 0)
         val fixed = segments.map { it.copy() }
-        val batchSize = 12
+        val batchSize = 15
         val totalBatches = (fixed.size + batchSize - 1) / batchSize
         var fixedCount = 0
+        var lastErr = ""
 
         val sysPrompt = if (isHindi) {
             "You are an expert Hindi & Sanskrit proofreader for Indian fantasy/story voiceover transcripts. " +
                 "Fix ONLY Hindi spelling mistakes, wrong matras, punctuation, and phonetically misheard Hindi/Sanskrit words " +
-                "(examples: दमगोटू->दमघोंटू, आचारे देवदत->आचार्य देवदत्त, समराठ कालद्वज/कालधोज->सम्राट कालध्वज, जहरनू->झरनों, पकड़डी->पगडंडी, भ्रमांड/ब्रह्मान->ब्रह्मांड, हुनी/खोणी->खूनी, चोड़कर->छोड़कर, महराणी->महारानी). " +
+                "(examples: आस्मान भटने->आसमान फटने, बलकि->बल्कि, धर्ती->धरती, उपनते->उफनते, राक->राख, महरशी->महर्षि, रागव->राघव, मेगनाद->मेघनाद, भमर->भंवर, दमगोटू->दमघोंटू, आचारे देवदत->आचार्य देवदत्त, समराठ कालद्वज->सम्राट कालध्वज, भ्रमांड->ब्रह्मांड). " +
                 "Keep 100% pure Devanagari Hindi. Do NOT translate, shorten, summarize, merge, or drop any line. " +
-                "Input is a JSON object mapping string IDs to lines. " +
                 "Return STRICT JSON ONLY: {\"fixes\": {\"0\": \"corrected line\", \"1\": \"corrected line\", ...}} preserving EVERY ID."
         } else {
             "You are an expert transcript proofreader. Fix ONLY spelling, grammar, and punctuation. " +
                 "Do NOT translate, shorten, merge, or drop any line. " +
-                "Input is a JSON object mapping string IDs to lines. " +
                 "Return STRICT JSON ONLY: {\"fixes\": {\"0\": \"corrected line\", \"1\": \"corrected line\", ...}} preserving EVERY ID."
         }
         val models = listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant")
@@ -237,11 +237,13 @@ object GroqApi {
                         val retryAfterHdr = conn.getHeaderField("Retry-After")
                         if (code == 429 || code in 500..599) {
                             conn.disconnect()
-                            val waitSec = retryAfterHdr?.toLongOrNull()?.coerceIn(2L, 20L) ?: (attempt * 3L)
+                            lastErr = "HTTP $code"
+                            val waitSec = retryAfterHdr?.toLongOrNull()?.coerceIn(2L, 25L) ?: (attempt * 3L)
                             try { Thread.sleep(waitSec * 1000L) } catch (_: InterruptedException) {}
                             continue
                         }
                         if (code !in 200..299) {
+                            lastErr = "HTTP $code"
                             conn.disconnect()
                             break
                         }
@@ -252,10 +254,21 @@ object GroqApi {
                             .getJSONArray("choices").getJSONObject(0)
                             .getJSONObject("message").getString("content")
                         val parsed = JSONObject(content)
-                        val fixesObj = parsed.optJSONObject("fixes")
+                        val fixesObj = parsed.optJSONObject("fixes") ?: parsed
                         val fixesArr = parsed.optJSONArray("fixes")
 
-                        if (fixesObj != null) {
+                        if (fixesArr != null && fixesArr.length() == (endIdx - startIdx)) {
+                            for (i in 0 until fixesArr.length()) {
+                                val cand = fixesArr.optString(i, "").trim()
+                                val orig = fixed[startIdx + i].text
+                                if (cand.isNotEmpty() && cand.length <= orig.length * 3 + 20 && cand.length >= (orig.length * 0.35).toInt()) {
+                                    if (cand != orig) fixedCount++
+                                    fixed[startIdx + i].text = cand
+                                }
+                            }
+                            batchSuccess = true
+                            break
+                        } else {
                             var applied = 0
                             for (i in startIdx until endIdx) {
                                 val key = (i - startIdx).toString()
@@ -271,19 +284,9 @@ object GroqApi {
                                 batchSuccess = true
                                 break
                             }
-                        } else if (fixesArr != null && fixesArr.length() == (endIdx - startIdx)) {
-                            for (i in 0 until fixesArr.length()) {
-                                val cand = fixesArr.optString(i, "").trim()
-                                val orig = fixed[startIdx + i].text
-                                if (cand.isNotEmpty() && cand.length <= orig.length * 3 + 20 && cand.length >= (orig.length * 0.35).toInt()) {
-                                    if (cand != orig) fixedCount++
-                                    fixed[startIdx + i].text = cand
-                                }
-                            }
-                            batchSuccess = true
-                            break
                         }
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        lastErr = e.message ?: "parse error"
                         if (attempt < 3) {
                             try { Thread.sleep(1500L) } catch (_: InterruptedException) {}
                         }
@@ -291,9 +294,9 @@ object GroqApi {
                 }
             }
             if (b + 1 < totalBatches) {
-                try { Thread.sleep(600L) } catch (_: InterruptedException) {}
+                try { Thread.sleep(500L) } catch (_: InterruptedException) {}
             }
         }
-        return ProofreadResult(fixed, fixedCount)
+        return ProofreadResult(fixed, fixedCount, if (fixedCount == 0 && lastErr.isNotEmpty()) lastErr else "")
     }
 }

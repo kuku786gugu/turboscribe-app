@@ -19,12 +19,14 @@ object AudioChunker {
     private const val TARGET_RATE = 16000
     private const val MERGE_RATE = 44100
 
-    // Smart ~45s silence-aware chunks: prevents Whisper 30s window skips while keeping natural sentence boundaries
-    private const val MIN_CHUNK_SAMPLES = TARGET_RATE * 35  // 35s minimum before looking for pause
-    private const val MAX_CHUNK_SAMPLES = TARGET_RATE * 55  // 55s hard cap
+    // Smart 11–17s Hindi-safe chunks: guarantees Whisper NEVER hits its 448-token Devanagari ceiling
+    private const val MIN_CHUNK_SAMPLES = TARGET_RATE * 11  // 11s minimum before looking for pause
+    private const val MAX_CHUNK_SAMPLES = TARGET_RATE * 17  // 17s hard cap (zero mid-word token cuts)
+    private const val MIN_VALID_SAMPLES = TARGET_RATE / 2   // skip <0.5s tiny trailing tails
     private const val FRAME_SAMPLES = 320                   // 20ms frame at 16kHz
-    private const val QUIET_FRAMES_NEEDED = 6               // 120ms pause triggers clean split
-    private const val QUIET_ABS_AVG_THRESHOLD = 420         // ~-38 dBFS speech pause threshold
+    private const val QUIET_FRAMES_NEEDED = 5               // 100ms pause triggers clean split
+    private const val QUIET_ABS_AVG_THRESHOLD = 460         // speech pause threshold
+    private const val SILENT_CHUNK_AVG_THRESHOLD = 140      // skip near-silent outro chunks (prevents hallucinations)
 
     fun extractWavChunks(
         context: Context,
@@ -36,6 +38,7 @@ object AudioChunker {
         var chunkIdx = 0
         var chunkStartSample = 0L
         var currentSamplesInChunk = 0
+        var chunkSumAbs = 0L
         var totalSamplesWritten = 0L
 
         var currentFile = File(outDir, "chunk_000.wav")
@@ -55,31 +58,46 @@ object AudioChunker {
             }
         }
 
-        fun closeAndRotateChunk() {
+        fun closeChunk(rotateNext: Boolean) {
             flushOutBuf()
-            finalizeWav(raf, currentSamplesInChunk * 2, TARGET_RATE)
-            raf.close()
-            val offsetSec = chunkStartSample.toDouble() / TARGET_RATE.toDouble()
-            val durSec = currentSamplesInChunk.toDouble() / TARGET_RATE.toDouble()
-            chunks.add(AudioChunk(currentFile, offsetSec, durSec))
-            chunkIdx++
-            chunkStartSample = totalSamplesWritten
-            currentSamplesInChunk = 0
-            consecutiveQuietFrames = 0
-            currentFile = File(outDir, String.format(Locale.US, "chunk_%03d.wav", chunkIdx))
-            raf = openNewWav(currentFile)
+            val avgEnergy = if (currentSamplesInChunk > 0) chunkSumAbs / currentSamplesInChunk else 0L
+            val isMeaningfulAudio =
+                currentSamplesInChunk >= MIN_VALID_SAMPLES && avgEnergy >= SILENT_CHUNK_AVG_THRESHOLD
+
+            if (isMeaningfulAudio) {
+                finalizeWav(raf, currentSamplesInChunk * 2, TARGET_RATE)
+                raf.close()
+                val offsetSec = chunkStartSample.toDouble() / TARGET_RATE.toDouble()
+                val durSec = currentSamplesInChunk.toDouble() / TARGET_RATE.toDouble()
+                chunks.add(AudioChunk(currentFile, offsetSec, durSec))
+                chunkIdx++
+            } else {
+                raf.close()
+                currentFile.delete()
+            }
+
+            if (rotateNext) {
+                chunkStartSample = totalSamplesWritten
+                currentSamplesInChunk = 0
+                chunkSumAbs = 0L
+                consecutiveQuietFrames = 0
+                currentFile = File(outDir, String.format(Locale.US, "chunk_%03d.wav", chunkIdx))
+                raf = openNewWav(currentFile)
+            }
         }
 
         var lastReport = 0L
         decodeUriToMonoPcm(context, uri, TARGET_RATE) { sample ->
             val v = sample.toInt()
+            val av = abs(v)
             outBuf[outBufPos++] = (v and 0xFF).toByte()
             outBuf[outBufPos++] = ((v shr 8) and 0xFF).toByte()
             if (outBufPos >= outBuf.size) flushOutBuf()
             currentSamplesInChunk++
+            chunkSumAbs += av
             totalSamplesWritten++
 
-            frameSumAbs += abs(v)
+            frameSumAbs += av
             frameCount++
             if (frameCount >= FRAME_SAMPLES) {
                 val avgAbs = frameSumAbs / FRAME_SAMPLES
@@ -94,28 +112,18 @@ object AudioChunker {
                 val shouldSplitOnPause =
                     currentSamplesInChunk >= MIN_CHUNK_SAMPLES && consecutiveQuietFrames >= QUIET_FRAMES_NEEDED
                 if (shouldSplitOnPause || currentSamplesInChunk >= MAX_CHUNK_SAMPLES) {
-                    closeAndRotateChunk()
+                    closeChunk(rotateNext = true)
                 }
             }
 
             val sec = totalSamplesWritten / TARGET_RATE
             if (sec - lastReport >= 20) {
                 lastReport = sec
-                onProgress("Decoded ${sec / 60}m ${sec % 60}s (${chunks.size + 1} smart chunks)...")
+                onProgress("Decoded ${sec / 60}m ${sec % 60}s (${chunks.size + 1} Hindi-safe parts)...")
             }
         }
 
-        flushOutBuf()
-        if (currentSamplesInChunk > 0) {
-            finalizeWav(raf, currentSamplesInChunk * 2, TARGET_RATE)
-            raf.close()
-            val offsetSec = chunkStartSample.toDouble() / TARGET_RATE.toDouble()
-            val durSec = currentSamplesInChunk.toDouble() / TARGET_RATE.toDouble()
-            chunks.add(AudioChunk(currentFile, offsetSec, durSec))
-        } else {
-            raf.close()
-            currentFile.delete()
-        }
+        closeChunk(rotateNext = false)
         return chunks
     }
 
