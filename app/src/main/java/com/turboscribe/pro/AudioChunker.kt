@@ -15,6 +15,7 @@ data class AudioChunk(val file: File, val offsetSec: Double)
 
 object AudioChunker {
     private const val TARGET_RATE = 16000
+    private const val MERGE_RATE = 44100
     private const val CHUNK_SECONDS = 300 // 5 minutes per WAV chunk (~9.6 MB)
     private const val MAX_SAMPLES_PER_CHUNK = TARGET_RATE * CHUNK_SECONDS
 
@@ -24,8 +25,116 @@ object AudioChunker {
         outDir: File,
         onProgress: (String) -> Unit
     ): List<AudioChunk> {
+        val chunks = mutableListOf<AudioChunk>()
+        var chunkIdx = 0
+        var currentSamplesInChunk = 0
+        var totalSamplesWritten = 0L
+
+        var currentFile = File(outDir, "chunk_000.wav")
+        var raf = openNewWav(currentFile)
+        val outBuf = ByteArray(8192)
+        var outBufPos = 0
+
+        fun flushOutBuf() {
+            if (outBufPos > 0) {
+                raf.write(outBuf, 0, outBufPos)
+                outBufPos = 0
+            }
+        }
+
+        fun rotateChunkIfNeeded() {
+            if (currentSamplesInChunk >= MAX_SAMPLES_PER_CHUNK) {
+                flushOutBuf()
+                finalizeWav(raf, currentSamplesInChunk * 2, TARGET_RATE)
+                raf.close()
+                chunks.add(AudioChunk(currentFile, (chunkIdx * CHUNK_SECONDS).toDouble()))
+                chunkIdx++
+                currentSamplesInChunk = 0
+                currentFile = File(outDir, String.format("chunk_%03d.wav", chunkIdx))
+                raf = openNewWav(currentFile)
+            }
+        }
+
+        var lastReport = 0L
+        decodeUriToMonoPcm(context, uri, TARGET_RATE) { sample ->
+            val v = sample.toInt()
+            outBuf[outBufPos++] = (v and 0xFF).toByte()
+            outBuf[outBufPos++] = ((v shr 8) and 0xFF).toByte()
+            if (outBufPos >= outBuf.size) flushOutBuf()
+            currentSamplesInChunk++
+            totalSamplesWritten++
+            if (currentSamplesInChunk >= MAX_SAMPLES_PER_CHUNK) {
+                rotateChunkIfNeeded()
+            }
+            val sec = totalSamplesWritten / TARGET_RATE
+            if (sec - lastReport >= 30) {
+                lastReport = sec
+                onProgress("Decoded ${sec / 60}m ${sec % 60}s of audio...")
+            }
+        }
+
+        flushOutBuf()
+        if (currentSamplesInChunk > 0) {
+            finalizeWav(raf, currentSamplesInChunk * 2, TARGET_RATE)
+            raf.close()
+            chunks.add(AudioChunk(currentFile, (chunkIdx * CHUNK_SECONDS).toDouble()))
+        } else {
+            raf.close()
+            currentFile.delete()
+        }
+        return chunks
+    }
+
+    fun mergeAudiosToWav(
+        context: Context,
+        uris: List<Uri>,
+        outFile: File,
+        onTrackProgress: (Int, Int, String) -> Unit
+    ): Double {
+        val raf = openNewWav(outFile)
+        val outBuf = ByteArray(16384)
+        var outBufPos = 0
+        var totalSamples = 0L
+
+        fun flush() {
+            if (outBufPos > 0) {
+                raf.write(outBuf, 0, outBufPos)
+                outBufPos = 0
+            }
+        }
+
+        try {
+            uris.forEachIndexed { idx, uri ->
+                onTrackProgress(idx + 1, uris.size, "Merging Audio ${idx + 1} / ${uris.size}...")
+                decodeUriToMonoPcm(context, uri, MERGE_RATE) { sample ->
+                    val v = sample.toInt()
+                    outBuf[outBufPos++] = (v and 0xFF).toByte()
+                    outBuf[outBufPos++] = ((v shr 8) and 0xFF).toByte()
+                    if (outBufPos >= outBuf.size) flush()
+                    totalSamples++
+                }
+            }
+            flush()
+            val dataBytes = (totalSamples * 2L).coerceAtMost(Int.MAX_VALUE - 44L).toInt()
+            finalizeWav(raf, dataBytes, MERGE_RATE)
+        } finally {
+            raf.close()
+        }
+        return totalSamples.toDouble() / MERGE_RATE.toDouble()
+    }
+
+    private fun decodeUriToMonoPcm(
+        context: Context,
+        uri: Uri,
+        targetRate: Int,
+        onSample: (Short) -> Unit
+    ) {
         val extractor = MediaExtractor()
-        extractor.setDataSource(context, uri, null)
+        if (uri.scheme == "file" && uri.path != null) {
+            extractor.setDataSource(uri.path!!)
+        } else {
+            extractor.setDataSource(context, uri, null)
+        }
 
         var audioTrackIndex = -1
         var format: MediaFormat? = null
@@ -47,51 +156,7 @@ object AudioChunker {
         val mime = format.getString(MediaFormat.KEY_MIME) ?: "audio/mpeg"
         var inRate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) format.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100
         var inChannels = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 1
-
-        val chunks = mutableListOf<AudioChunk>()
-        var chunkIdx = 0
-        var currentSamplesInChunk = 0
-        var totalSamplesWritten = 0L
-
-        var currentFile = File(outDir, "chunk_000.wav")
-        var raf = openNewWav(currentFile)
-
-        fun rotateChunkIfNeeded() {
-            if (currentSamplesInChunk >= MAX_SAMPLES_PER_CHUNK) {
-                finalizeWav(raf, currentSamplesInChunk * 2)
-                raf.close()
-                chunks.add(AudioChunk(currentFile, (chunkIdx * CHUNK_SECONDS).toDouble()))
-                chunkIdx++
-                currentSamplesInChunk = 0
-                currentFile = File(outDir, String.format("chunk_%03d.wav", chunkIdx))
-                raf = openNewWav(currentFile)
-            }
-        }
-
-        // Resampler state
         var fracPos = 0.0
-        val outBuf = ByteArray(8192)
-        var outBufPos = 0
-
-        fun flushOutBuf() {
-            if (outBufPos > 0) {
-                raf.write(outBuf, 0, outBufPos)
-                outBufPos = 0
-            }
-        }
-
-        fun pushSample(s: Short) {
-            val v = s.toInt()
-            outBuf[outBufPos++] = (v and 0xFF).toByte()
-            outBuf[outBufPos++] = ((v shr 8) and 0xFF).toByte()
-            if (outBufPos >= outBuf.size) flushOutBuf()
-            currentSamplesInChunk++
-            totalSamplesWritten++
-            if (currentSamplesInChunk >= MAX_SAMPLES_PER_CHUNK) {
-                flushOutBuf()
-                rotateChunkIfNeeded()
-            }
-        }
 
         fun processPcmBuffer(bb: ByteBuffer, size: Int) {
             if (size <= 0) return
@@ -111,13 +176,13 @@ object AudioChunker {
                 mono[f] = (sum / inChannels).coerceIn(-32768, 32767).toShort()
             }
 
-            val step = inRate.toDouble() / TARGET_RATE.toDouble()
+            val step = inRate.toDouble() / targetRate.toDouble()
             while (fracPos < frames.toDouble()) {
                 val idx = fracPos.toInt()
                 val nextIdx = min(idx + 1, frames - 1)
                 val alpha = fracPos - idx
                 val interpolated = (mono[idx] * (1.0 - alpha) + mono[nextIdx] * alpha).toInt()
-                pushSample(interpolated.coerceIn(-32768, 32767).toShort())
+                onSample(interpolated.coerceIn(-32768, 32767).toShort())
                 fracPos += step
             }
             fracPos -= frames.toDouble()
@@ -142,8 +207,6 @@ object AudioChunker {
             val info = MediaCodec.BufferInfo()
             var inputDone = false
             var outputDone = false
-            var lastReport = 0L
-
             try {
                 while (!outputDone) {
                     if (!inputDone) {
@@ -174,11 +237,6 @@ object AudioChunker {
                             if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                                 outputDone = true
                             }
-                            val sec = totalSamplesWritten / TARGET_RATE
-                            if (sec - lastReport >= 30) {
-                                lastReport = sec
-                                onProgress("Decoded ${sec / 60}m ${sec % 60}s of audio...")
-                            }
                         }
                         outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             val nf = codec.outputFormat
@@ -192,18 +250,7 @@ object AudioChunker {
                 codec.release()
             }
         }
-
         extractor.release()
-        flushOutBuf()
-        if (currentSamplesInChunk > 0) {
-            finalizeWav(raf, currentSamplesInChunk * 2)
-            raf.close()
-            chunks.add(AudioChunk(currentFile, (chunkIdx * CHUNK_SECONDS).toDouble()))
-        } else {
-            raf.close()
-            currentFile.delete()
-        }
-        return chunks
     }
 
     private fun openNewWav(file: File): RandomAccessFile {
@@ -213,7 +260,7 @@ object AudioChunker {
         return raf
     }
 
-    private fun finalizeWav(raf: RandomAccessFile, dataSize: Int) {
+    private fun finalizeWav(raf: RandomAccessFile, dataSize: Int, sampleRate: Int) {
         val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
         header.put("RIFF".toByteArray(Charsets.US_ASCII))
         header.putInt(36 + dataSize)
@@ -222,8 +269,8 @@ object AudioChunker {
         header.putInt(16)
         header.putShort(1) // PCM
         header.putShort(1) // Mono
-        header.putInt(TARGET_RATE)
-        header.putInt(TARGET_RATE * 2)
+        header.putInt(sampleRate)
+        header.putInt(sampleRate * 2)
         header.putShort(2)
         header.putShort(16)
         header.put("data".toByteArray(Charsets.US_ASCII))

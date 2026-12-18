@@ -38,14 +38,10 @@ object GroqApi {
 
         DataOutputStream(conn.outputStream).use { out ->
             fun addField(name: String, value: String) {
-                out.writeBytes("--$boundary
-")
-                out.writeBytes("Content-Disposition: form-data; name="$name"
-
-")
+                out.writeBytes("--$boundary\r\n")
+                out.writeBytes("Content-Disposition: form-data; name=\"$name\"\r\n\r\n")
                 out.write(value.toByteArray(Charsets.UTF_8))
-                out.writeBytes("
-")
+                out.writeBytes("\r\n")
             }
             addField("model", model)
             addField("response_format", "verbose_json")
@@ -54,17 +50,11 @@ object GroqApi {
             if (!isTranslate && !language.isNullOrBlank() && language != "auto") {
                 addField("language", language)
             }
-            out.writeBytes("--$boundary
-")
-            out.writeBytes("Content-Disposition: form-data; name="file"; filename="${wavFile.name}"
-")
-            out.writeBytes("Content-Type: audio/wav
-
-")
+            out.writeBytes("--$boundary\r\n")
+            out.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"${wavFile.name}\"\r\n")
+            out.writeBytes("Content-Type: audio/wav\r\n\r\n")
             wavFile.inputStream().use { it.copyTo(out) }
-            out.writeBytes("
---$boundary--
-")
+            out.writeBytes("\r\n--$boundary--\r\n")
             out.flush()
         }
 
@@ -121,11 +111,11 @@ object GroqApi {
                 "Fix ONLY spelling mistakes, matras, punctuation, and misheard Hindi/Sanskrit words " +
                 "(e.g., अदभूती -> अद्भुत, आचारे देवदध -> आचार्य देवदत्त, काल त्वज -> काल ध्वज, कन्दे -> कंधे). " +
                 "Keep pure Devanagari script. Do NOT translate, summarize, merge, or split items. " +
-                "Return STRICT JSON ONLY: {"fixes": ["fixed 0", "fixed 1", ...]} with EXACT same array length."
+                "Return STRICT JSON ONLY: {\"fixes\": [\"fixed 0\", \"fixed 1\", ...]} with EXACT same array length."
         } else {
             "You are an expert transcript proofreader. Fix ONLY spelling, grammar, and punctuation. " +
                 "Do NOT translate, merge, or split items. " +
-                "Return STRICT JSON ONLY: {"fixes": ["fixed 0", "fixed 1", ...]} with EXACT same array length."
+                "Return STRICT JSON ONLY: {\"fixes\": [\"fixed 0\", \"fixed 1\", ...]} with EXACT same array length."
         }
         val models = listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant")
 
