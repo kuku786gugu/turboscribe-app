@@ -9,15 +9,22 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.min
 
-data class AudioChunk(val file: File, val offsetSec: Double)
+data class AudioChunk(val file: File, val offsetSec: Double, val durationSec: Double)
 
 object AudioChunker {
     private const val TARGET_RATE = 16000
     private const val MERGE_RATE = 44100
-    private const val CHUNK_SECONDS = 300 // 5 minutes per WAV chunk (~9.6 MB)
-    private const val MAX_SAMPLES_PER_CHUNK = TARGET_RATE * CHUNK_SECONDS
+
+    // Smart ~45s silence-aware chunks: prevents Whisper 30s window skips while keeping natural sentence boundaries
+    private const val MIN_CHUNK_SAMPLES = TARGET_RATE * 35  // 35s minimum before looking for pause
+    private const val MAX_CHUNK_SAMPLES = TARGET_RATE * 55  // 55s hard cap
+    private const val FRAME_SAMPLES = 320                   // 20ms frame at 16kHz
+    private const val QUIET_FRAMES_NEEDED = 6               // 120ms pause triggers clean split
+    private const val QUIET_ABS_AVG_THRESHOLD = 420         // ~-38 dBFS speech pause threshold
 
     fun extractWavChunks(
         context: Context,
@@ -27,6 +34,7 @@ object AudioChunker {
     ): List<AudioChunk> {
         val chunks = mutableListOf<AudioChunk>()
         var chunkIdx = 0
+        var chunkStartSample = 0L
         var currentSamplesInChunk = 0
         var totalSamplesWritten = 0L
 
@@ -35,6 +43,11 @@ object AudioChunker {
         val outBuf = ByteArray(8192)
         var outBufPos = 0
 
+        // Frame-level pause detector
+        var frameSumAbs = 0L
+        var frameCount = 0
+        var consecutiveQuietFrames = 0
+
         fun flushOutBuf() {
             if (outBufPos > 0) {
                 raf.write(outBuf, 0, outBufPos)
@@ -42,17 +55,19 @@ object AudioChunker {
             }
         }
 
-        fun rotateChunkIfNeeded() {
-            if (currentSamplesInChunk >= MAX_SAMPLES_PER_CHUNK) {
-                flushOutBuf()
-                finalizeWav(raf, currentSamplesInChunk * 2, TARGET_RATE)
-                raf.close()
-                chunks.add(AudioChunk(currentFile, (chunkIdx * CHUNK_SECONDS).toDouble()))
-                chunkIdx++
-                currentSamplesInChunk = 0
-                currentFile = File(outDir, String.format("chunk_%03d.wav", chunkIdx))
-                raf = openNewWav(currentFile)
-            }
+        fun closeAndRotateChunk() {
+            flushOutBuf()
+            finalizeWav(raf, currentSamplesInChunk * 2, TARGET_RATE)
+            raf.close()
+            val offsetSec = chunkStartSample.toDouble() / TARGET_RATE.toDouble()
+            val durSec = currentSamplesInChunk.toDouble() / TARGET_RATE.toDouble()
+            chunks.add(AudioChunk(currentFile, offsetSec, durSec))
+            chunkIdx++
+            chunkStartSample = totalSamplesWritten
+            currentSamplesInChunk = 0
+            consecutiveQuietFrames = 0
+            currentFile = File(outDir, String.format(Locale.US, "chunk_%03d.wav", chunkIdx))
+            raf = openNewWav(currentFile)
         }
 
         var lastReport = 0L
@@ -63,13 +78,30 @@ object AudioChunker {
             if (outBufPos >= outBuf.size) flushOutBuf()
             currentSamplesInChunk++
             totalSamplesWritten++
-            if (currentSamplesInChunk >= MAX_SAMPLES_PER_CHUNK) {
-                rotateChunkIfNeeded()
+
+            frameSumAbs += abs(v)
+            frameCount++
+            if (frameCount >= FRAME_SAMPLES) {
+                val avgAbs = frameSumAbs / FRAME_SAMPLES
+                if (avgAbs < QUIET_ABS_AVG_THRESHOLD) {
+                    consecutiveQuietFrames++
+                } else {
+                    consecutiveQuietFrames = 0
+                }
+                frameSumAbs = 0L
+                frameCount = 0
+
+                val shouldSplitOnPause =
+                    currentSamplesInChunk >= MIN_CHUNK_SAMPLES && consecutiveQuietFrames >= QUIET_FRAMES_NEEDED
+                if (shouldSplitOnPause || currentSamplesInChunk >= MAX_CHUNK_SAMPLES) {
+                    closeAndRotateChunk()
+                }
             }
+
             val sec = totalSamplesWritten / TARGET_RATE
-            if (sec - lastReport >= 30) {
+            if (sec - lastReport >= 20) {
                 lastReport = sec
-                onProgress("Decoded ${sec / 60}m ${sec % 60}s of audio...")
+                onProgress("Decoded ${sec / 60}m ${sec % 60}s (${chunks.size + 1} smart chunks)...")
             }
         }
 
@@ -77,7 +109,9 @@ object AudioChunker {
         if (currentSamplesInChunk > 0) {
             finalizeWav(raf, currentSamplesInChunk * 2, TARGET_RATE)
             raf.close()
-            chunks.add(AudioChunk(currentFile, (chunkIdx * CHUNK_SECONDS).toDouble()))
+            val offsetSec = chunkStartSample.toDouble() / TARGET_RATE.toDouble()
+            val durSec = currentSamplesInChunk.toDouble() / TARGET_RATE.toDouble()
+            chunks.add(AudioChunk(currentFile, offsetSec, durSec))
         } else {
             raf.close()
             currentFile.delete()

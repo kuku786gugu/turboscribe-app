@@ -652,7 +652,7 @@ class MainActivity : AppCompatActivity() {
         val autoFix = cbAutoFix.isChecked
 
         btnStart.isEnabled = false
-        setUiProgress(5, "Decoding & splitting audio into 5-min chunks...")
+        setUiProgress(5, "Decoding & creating smart 45s zero-skip chunks...")
 
         currentJob?.cancel()
         currentJob = CoroutineScope(Dispatchers.IO).launch {
@@ -664,21 +664,39 @@ class MainActivity : AppCompatActivity() {
                 if (chunks.isEmpty()) throw RuntimeException("Could not extract audio from file.")
 
                 val allSegs = mutableListOf<Segment>()
+                var prevContext: String? = null
                 chunks.forEachIndexed { idx, chunk ->
-                    val pct = 15 + ((idx * 70) / chunks.size)
+                    val pct = 15 + ((idx * 68) / chunks.size)
                     withContext(Dispatchers.Main) {
-                        setUiProgress(pct, "Transcribing Chunk ${idx + 1}/${chunks.size} (${formatInlineTime(chunk.offsetSec)}+)...")
+                        setUiProgress(pct, "Transcribing Part ${idx + 1}/${chunks.size} (${formatInlineTime(chunk.offsetSec)}+)...")
                     }
-                    val segs = GroqApi.transcribeChunk(apiKey, chunk.file, chunk.offsetSec, isTranslate, lang, modelName)
+                    val segs = GroqApi.transcribeChunkWithGuard(
+                        apiKey = apiKey,
+                        chunk = chunk,
+                        isTranslate = isTranslate,
+                        language = lang,
+                        modelName = modelName,
+                        contextPrompt = prevContext
+                    )
                     allSegs.addAll(segs)
+                    val joined = segs.joinToString(" ") { it.text }.trim()
+                    if (joined.isNotEmpty()) {
+                        prevContext = joined.takeLast(160)
+                    }
+                    if (chunks.size > 12 && idx + 1 < chunks.size) {
+                        try { Thread.sleep(1000L) } catch (_: InterruptedException) {}
+                    }
                 }
 
+                var fixedCount = 0
                 val finalSegs = if (autoFix && allSegs.isNotEmpty()) {
-                    GroqApi.proofreadSegments(apiKey, allSegs, modeIdx == 0) { b, t ->
+                    val pr = GroqApi.proofreadSegments(apiKey, allSegs, modeIdx == 0) { b, t ->
                         runOnUiThread {
-                            setUiProgress(86 + ((b * 12) / t), "Auto-Fixing Spelling ($b/$t)...")
+                            setUiProgress(84 + ((b * 15) / t), "Auto-Fixing Hindi Spelling ($b/$t)...")
                         }
                     }
+                    fixedCount = pr.fixedCount
+                    pr.segments
                 } else {
                     allSegs
                 }
@@ -686,7 +704,8 @@ class MainActivity : AppCompatActivity() {
                 val inlineText = buildInline(finalSegs)
                 withContext(Dispatchers.Main) {
                     currentSegments = finalSegs
-                    setUiProgress(100, "Done! ${finalSegs.size} timestamps generated.")
+                    val fixNote = if (autoFix) " · Spelling fixed on $fixedCount lines" else ""
+                    setUiProgress(100, "Done! ${finalSegs.size} timestamps$fixNote")
                     resultCard.visibility = View.VISIBLE
                     etOutput.setText(inlineText)
                     btnStart.isEnabled = true
