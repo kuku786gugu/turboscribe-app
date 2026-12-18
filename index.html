@@ -1,0 +1,2554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>TurboScribe Local — On-Device Whisper Dashboard</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-soft: #eef2ff;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-lg: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #1f2937;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #6366f1;
+      --primary-hover: #818cf8;
+      --primary-soft: rgba(99, 102, 241, 0.16);
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* App Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Desktop Sidebar */
+    .sidebar {
+      width: 256px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 10px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #4f46e5, #2563eb);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 11px 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+      margin-bottom: 4px;
+    }
+
+    .nav-btn:hover { background: var(--surface-alt); color: var(--text); }
+    .nav-btn.active { background: var(--primary-soft); color: var(--primary); }
+
+    .nav-badge {
+      margin-left: auto;
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .nav-btn.active .nav-badge {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      color: var(--text-muted);
+    }
+    .status-pill.ready { background: var(--success-soft); color: var(--success); }
+    .status-pill.offline { background: var(--warn-soft); color: var(--warn); }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* Main Content */
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .mobile-brand {
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .page-heading {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .icon-btn:hover { background: var(--surface-alt); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) { background: var(--surface-alt); }
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: transparent;
+    }
+    .btn-danger:hover:not(:disabled) { filter: brightness(0.95); }
+    .btn-sm { padding: 7px 12px; font-size: 13px; border-radius: 8px; }
+    .btn-full { width: 100%; }
+
+    .content-wrap {
+      padding: 20px;
+      max-width: 1040px;
+      width: 100%;
+      margin: 0 auto;
+      flex: 1;
+    }
+
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px 18px;
+      text-align: center;
+      background: var(--surface-alt);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .dropzone-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .dropzone-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+    .dropzone-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* Form Grid */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    select, input[type="text"], textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    select:focus, input[type="text"]:focus, textarea:focus {
+      border-color: var(--primary);
+    }
+
+    /* Mode Selector Pills (Cheetah / Dolphin / Whale) */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .mode-card {
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      background: var(--surface);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+      font-family: inherit;
+      color: var(--text);
+    }
+    .mode-card:hover { border-color: var(--primary); }
+    .mode-card.selected {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.14);
+    }
+    .mode-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 3px;
+    }
+    .mode-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      color: var(--text-muted);
+    }
+    .mode-card.selected .mode-tag {
+      background: var(--primary);
+      color: #fff;
+    }
+    .mode-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    /* File Selected Banner */
+    .file-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--primary-soft);
+      border: 1px solid rgba(79, 70, 229, 0.25);
+      margin-top: 14px;
+    }
+    .file-banner.show { display: flex; }
+    .file-meta {
+      min-width: 0;
+      flex: 1;
+    }
+    .file-name {
+      font-weight: 700;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .file-size {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Recorder Bar */
+    .rec-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .rec-indicator {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--danger);
+      background: var(--danger-soft);
+      padding: 7px 12px;
+      border-radius: 999px;
+    }
+    .rec-indicator.active { display: inline-flex; }
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--danger);
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.25); }
+    }
+
+    /* Progress Panel */
+    .progress-box {
+      display: none;
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+    .progress-box.show { display: block; }
+    .progress-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #4f46e5, #2563eb);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .progress-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* History List */
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .search-input-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 180px;
+    }
+    .search-input-wrap svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .search-input-wrap input {
+      padding-left: 36px;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill-btn {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .transcript-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .t-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.1s ease;
+    }
+    .t-item:hover { border-color: var(--primary); }
+
+    .t-item-main { min-width: 0; flex: 1; }
+    .t-item-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .t-item-preview {
+      font-size: 13px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 6px;
+    }
+    .t-item-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .meta-chip {
+      background: var(--surface-alt);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .t-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Transcript Viewer */
+    .audio-player-bar {
+      width: 100%;
+      margin-bottom: 14px;
+      border-radius: 10px;
+      display: none;
+    }
+    .audio-player-bar.show { display: block; }
+
+    .export-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .segment-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .seg-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      border: 1px solid transparent;
+    }
+    .seg-row:focus-within {
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+
+    .seg-time {
+      flex-shrink: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: none;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .seg-text {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+      padding: 2px 4px;
+      resize: none;
+      min-height: 24px;
+      outline: none;
+    }
+
+    .plain-text-box {
+      width: 100%;
+      min-height: 240px;
+      font-size: 15px;
+      line-height: 1.7;
+      padding: 14px;
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+    }
+    .empty-state h3 {
+      margin: 10px 0 6px;
+      color: var(--text);
+      font-size: 16px;
+    }
+    .empty-state p {
+      margin: 0 0 16px;
+      font-size: 13px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      max-width: 460px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: var(--shadow-lg);
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      width: min(92vw, 380px);
+    }
+    .toast {
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+      animation: fadeUp 0.2s ease;
+    }
+    [data-theme="dark"] .toast {
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Mobile Bottom Navigation */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      z-index: 40;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    .bnav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 7px 4px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .bnav-btn.active {
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .info-callout {
+      background: var(--primary-soft);
+      border: 1px solid rgba(79, 70, 229, 0.2);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+
+    .live-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .live-box.show { display: block; }
+
+    @media (max-width: 820px) {
+      .sidebar { display: none; }
+      .mobile-brand { display: flex; }
+      .page-heading { display: none; }
+      .bottom-nav { display: grid; }
+      .content-wrap { padding: 14px 14px 86px; }
+      .stats-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .stat-card { padding: 11px 10px; }
+      .stat-value { font-size: 18px; }
+      .mode-grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .topbar { padding: 12px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">TurboScribe Local</div>
+          <div class="brand-sub">On-Device Whisper AI</div>
+        </div>
+      </div>
+
+      <button class="nav-btn active" data-view="transcribe" id="navTranscribe">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Transcribe Files
+      </button>
+      <button class="nav-btn" data-view="dashboard" id="navDashboard">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Dashboard
+        <span class="nav-badge" id="sidebarCount">0</span>
+      </button>
+      <button class="nav-btn" data-view="viewer" id="navViewer">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Active Transcript
+      </button>
+      <button class="nav-btn" data-view="offline" id="navOffline">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        Offline Models
+      </button>
+
+      <div class="sidebar-footer">
+        <div class="status-pill" id="netStatusSidebar">
+          <span class="dot"></span>
+          <span id="netStatusTextSidebar">Checking status...</span>
+        </div>
+        <div class="status-pill" id="modelStatusSidebar">
+          <span class="dot"></span>
+          <span id="modelStatusTextSidebar">Model not loaded</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="mobile-brand">
+            <div class="brand-icon" style="width:32px;height:32px;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              </svg>
+            </div>
+            <div>
+              <div class="brand-title" style="font-size:15px;">TurboScribe Local</div>
+              <div class="brand-sub" id="mobileModelSub">Android Browser Whisper</div>
+            </div>
+          </div>
+          <h1 class="page-heading" id="pageTitle">Transcribe Audio &amp; Video</h1>
+        </div>
+        <div class="topbar-actions">
+          <span class="status-pill" id="netStatusTop" style="display:inline-flex;">
+            <span class="dot"></span>
+            <span id="netStatusTextTop">Online</span>
+          </span>
+          <button class="icon-btn" id="themeToggle" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="content-wrap">
+        <!-- VIEW 1: TRANSCRIBE -->
+        <section class="view-section active" id="view-transcribe">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Saved Transcripts</div>
+              <div class="stat-value" id="statTotal">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Privacy</div>
+              <div class="stat-value" style="color:var(--success);font-size:16px;padding-top:4px;">100% Local</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Daily Limit</div>
+              <div class="stat-value" style="color:var(--primary);font-size:16px;padding-top:4px;">Unlimited</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Upload Audio / Video or Record Mic
+              </h2>
+              <button class="btn btn-secondary btn-sm" id="btnLoadSample">Try Demo Transcript</button>
+            </div>
+
+            <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Select audio or video file">
+              <input type="file" id="fileInput" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.mp4,.webm,.aac,.flac" hidden />
+              <div class="dropzone-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+              </div>
+              <p class="dropzone-title">Tap to choose Audio or Video</p>
+              <p class="dropzone-sub">MP3, WAV, M4A, OGG, MP4, WEBM — stays on your Android device</p>
+            </div>
+
+            <div class="rec-row">
+              <button class="btn btn-secondary btn-sm" id="btnRecord">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                <span id="recBtnLabel">Record Voice (Whisper)</span>
+              </button>
+              <button class="btn btn-secondary btn-sm" id="btnLiveDictate">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                <span id="liveBtnLabel">Instant Mic Dictation</span>
+              </button>
+              <div class="rec-indicator" id="recIndicator">
+                <span class="pulse-dot"></span>
+                <span id="recTimer">00:00</span>
+              </div>
+            </div>
+
+            <div class="live-box" id="liveDictateBox">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <strong style="font-size:13px;">Live Android Dictation (Zero Download)</strong>
+                <button class="btn btn-primary btn-sm" id="btnSaveLive">Save to Dashboard</button>
+              </div>
+              <textarea id="liveDictateText" rows="3" placeholder="Bolna shuru karein... text yahan live dikhega"></textarea>
+            </div>
+
+            <div class="file-banner" id="fileBanner">
+              <div class="file-meta">
+                <div class="file-name" id="selectedFileName">audio.mp3</div>
+                <div class="file-size" id="selectedFileMeta">0 MB</div>
+              </div>
+              <button class="btn btn-danger btn-sm" id="btnClearFile">Remove</button>
+            </div>
+
+            <!-- Whisper Mode Selection -->
+            <div style="margin-top:16px;">
+              <label style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.03em;">Transcription Mode (Whisper ONNX Model)</label>
+              <div class="mode-grid" id="modeGrid">
+                <button type="button" class="mode-card selected" data-model="onnx-community/whisper-tiny">
+                  <div class="mode-top">
+                    <span>Cheetah (Tiny)</span>
+                    <span class="mode-tag">~45 MB</span>
+                  </div>
+                  <div class="mode-desc">Fastest. Best for 3–4 GB RAM Android phones.</div>
+                </button>
+                <button type="button" class="mode-card" data-model="onnx-community/whisper-base">
+                  <div class="mode-top">
+                    <span>Dolphin (Base)</span>
+                    <span class="mode-tag">~85 MB</span>
+                  </div>
+                  <div class="mode-desc">Better Hindi &amp; Hinglish accuracy. Best for 6 GB+ RAM.</div>
+                </button>
+                <button type="button" class="mode-card" data-model="onnx-community/whisper-small">
+                  <div class="mode-top">
+                    <span>Whale (Small)</span>
+                    <span class="mode-tag">~240 MB</span>
+                  </div>
+                  <div class="mode-desc">Highest accuracy. Needs 8 GB+ RAM phone or PC.</div>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="langSelect">Audio Language</label>
+                <select id="langSelect">
+                  <option value="auto">Auto-Detect Language</option>
+                  <option value="hindi" selected>Hindi (हिन्दी)</option>
+                  <option value="english">English</option>
+                  <option value="urdu">Urdu (اردو)</option>
+                  <option value="bengali">Bengali (বাংলা)</option>
+                  <option value="tamil">Tamil (தமிழ்)</option>
+                  <option value="telugu">Telugu (తెలుగు)</option>
+                  <option value="marathi">Marathi (मराठी)</option>
+                  <option value="gujarati">Gujarati (ગુજરાતી)</option>
+                  <option value="punjabi">Punjabi (ਪੰਜਾਬੀ)</option>
+                  <option value="spanish">Spanish</option>
+                  <option value="french">French</option>
+                  <option value="japanese">Japanese</option>
+                  <option value="korean">Korean</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="taskSelect">Output Task</label>
+                <select id="taskSelect">
+                  <option value="hindi_devanagari" selected>Transcribe in Hindi (हिन्दी)</option>
+                  <option value="hindi_hinglish">Transcribe in Hinglish (Roman Hindi)</option>
+                  <option value="transcribe">Transcribe (Original Language)</option>
+                  <option value="translate">Translate to English</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--surface-alt);border:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;margin:0;">
+                <input type="checkbox" id="enhanceAudioToggle" checked />
+                Accuracy Boost: Noise Filter (85Hz) + Voice Normalization
+              </label>
+              <span style="font-size:11px;color:var(--text-muted);font-weight:600;">Recommended for Hindi &amp; noisy audio</span>
+            </div>
+
+            <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-full" id="btnStartTranscribe" disabled>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                Transcribe On-Device
+              </button>
+            </div>
+
+            <div class="progress-box" id="progressBox">
+              <div class="progress-head">
+                <span id="progressStage">Preparing engine...</span>
+                <span id="progressPct">0%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="progressFill"></div>
+              </div>
+              <div class="progress-sub">
+                <span id="progressDetail">First run downloads &amp; caches model in browser.</span>
+                <button class="btn btn-danger btn-sm" id="btnCancelJob" style="padding:4px 10px;font-size:12px;">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: DASHBOARD -->
+        <section class="view-section" id="view-dashboard">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Recent Transcripts</h2>
+              <button class="btn btn-primary btn-sm" id="btnNewFromDash">+ New File</button>
+            </div>
+
+            <div class="search-bar">
+              <div class="search-input-wrap">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="dashSearch" placeholder="Search transcripts or text..." />
+              </div>
+              <div class="filter-pills" id="dashFilters">
+                <button class="pill-btn active" data-filter="all">All</button>
+                <button class="pill-btn" data-filter="starred">Starred</button>
+                <button class="pill-btn" data-filter="hindi">Hindi</button>
+                <button class="pill-btn" data-filter="english">English</button>
+              </div>
+            </div>
+
+            <div class="transcript-list" id="transcriptList"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: TRANSCRIPT VIEWER -->
+        <section class="view-section" id="view-viewer">
+          <div class="card" id="viewerCard">
+            <div class="empty-state" id="viewerEmpty">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <h3>No Transcript Open</h3>
+              <p>Upload an audio/video file or pick a saved transcript from your Dashboard.</p>
+              <button class="btn btn-primary btn-sm" id="btnGoTranscribe">Go to Transcribe</button>
+            </div>
+
+            <div id="viewerContent" style="display:none;">
+              <div class="card-header">
+                <div style="min-width:0;flex:1;">
+                  <input type="text" id="viewerTitleInput" style="font-size:17px;font-weight:700;padding:6px 10px;border-color:transparent;background:transparent;" aria-label="Transcript title" />
+                  <div class="t-item-meta" style="padding-left:10px;margin-top:2px;" id="viewerMeta"></div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button class="icon-btn" id="btnToggleStar" title="Star transcript" aria-label="Star transcript">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  </button>
+                  <button class="icon-btn" id="btnDeleteActive" title="Delete transcript" aria-label="Delete transcript" style="color:var(--danger);">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <audio id="viewerAudio" class="audio-player-bar" controls></audio>
+
+              <div class="export-bar">
+                <button class="btn btn-primary btn-sm" id="btnCopyText">Copy Text</button>
+                <button class="btn btn-secondary btn-sm" id="btnExportTXT">Download TXT</button>
+                <button class="btn btn-secondary btn-sm" id="btnExportSRT">Download SRT</button>
+                <button class="btn btn-secondary btn-sm" id="btnExportVTT">Download VTT</button>
+                <button class="btn btn-secondary btn-sm" id="btnConvertHinglish">Hindi → Hinglish</button>
+                <button class="btn btn-secondary btn-sm" id="btnToggleViewMode">Plain Text View</button>
+              </div>
+
+              <div class="search-input-wrap" style="margin-bottom:12px;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="viewerSearch" placeholder="Find word inside transcript..." />
+              </div>
+
+              <div class="segment-list" id="segmentList"></div>
+              <textarea class="plain-text-box" id="plainTextArea" style="display:none;" aria-label="Plain transcript text"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: OFFLINE MODELS & ANDROID TIPS -->
+        <section class="view-section" id="view-offline">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Offline Model Cache &amp; Android Setup</h2>
+              <button class="btn btn-secondary btn-sm" id="btnRefreshCache">Refresh Cache</button>
+            </div>
+
+            <div class="info-callout">
+              <strong>Kaise kaam karta hai (Offline Mode):</strong> Pehli baar jab aap koi Whisper model select karke download/transcribe karte hain, Android Chrome uske ONNX model files ko aapke phone ke browser storage (Cache API) mein save kar leta hai. Uske baad aapki audio/video files kabhi server par upload nahi hotin — sab kuch phone ke processor par locally process hota hai.
+            </div>
+
+            <div class="form-grid" style="margin-top:0;margin-bottom:16px;">
+              <div class="stat-card">
+                <div class="stat-label">Device Compute Engine</div>
+                <div class="stat-value" id="deviceEngineVal" style="font-size:15px;">WASM (CPU)</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Cached Model Files</div>
+                <div class="stat-value" id="cachedFilesCount" style="font-size:15px;">Checking...</div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+              <div class="t-item" style="cursor:default;">
+                <div class="t-item-main">
+                  <div class="t-item-title">Cheetah — Whisper Tiny (q8 · ~45 MB)</div>
+                  <div class="t-item-preview">Sabse fast aur light model. 3–4 GB RAM Android phones ke liye recommended.</div>
+                </div>
+                <button class="btn btn-primary btn-sm" data-preload="onnx-community/whisper-tiny">Pre-Download</button>
+              </div>
+              <div class="t-item" style="cursor:default;">
+                <div class="t-item-main">
+                  <div class="t-item-title">Dolphin — Whisper Base (q8 · ~85 MB)</div>
+                  <div class="t-item-preview">Hindi, Hinglish aur English ke liye balanced accuracy. 6 GB+ RAM phones ke liye best.</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" data-preload="onnx-community/whisper-base">Pre-Download</button>
+              </div>
+              <div class="t-item" style="cursor:default;">
+                <div class="t-item-main">
+                  <div class="t-item-title">Whale — Whisper Small (q8 · ~240 MB)</div>
+                  <div class="t-item-preview">High accuracy subtitles. 8 GB+ RAM phones ya PC Chrome ke liye.</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" data-preload="onnx-community/whisper-small">Pre-Download</button>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid var(--border);">
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">
+                <input type="checkbox" id="webgpuToggle" />
+                Use WebGPU acceleration (if supported by Android GPU)
+              </label>
+              <button class="btn btn-danger btn-sm" id="btnClearCache">Clear Cached Models</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title" style="margin-bottom:10px;">Android Chrome Pro Tips</h2>
+            <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-muted);display:flex;flex-direction:column;gap:6px;">
+              <li><strong>Long Videos:</strong> 10–15 minute se lambe video ke liye pehle audio (MP3/M4A) extract karna Android RAM bachata hai aur processing fast karta hai.</li>
+              <li><strong>Zero-Download Option:</strong> Agar internet bilkul slow hai ya phone RAM kam hai, toh Transcribe tab mein <strong>Instant Mic Dictation</strong> use karein.</li>
+              <li><strong>Subtitles for YouTube / CapCut / VN:</strong> Transcript open karke <strong>Download SRT</strong> par tap karein — seedha video editor mein import ho jayega.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="bottom-nav" aria-label="Primary Navigation">
+    <button class="bnav-btn active" data-view="transcribe">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Transcribe
+    </button>
+    <button class="bnav-btn" data-view="dashboard">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </button>
+    <button class="bnav-btn" data-view="viewer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Transcript
+    </button>
+    <button class="bnav-btn" data-view="offline">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+      Models
+    </button>
+  </nav>
+
+  <!-- Confirm Modal -->
+  <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="confirmTitle" style="margin:0 0 8px;font-size:16px;">Confirm Action</h3>
+      <p id="confirmMessage" style="margin:0 0 16px;font-size:14px;color:var(--text-muted);"></p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn btn-secondary btn-sm" id="confirmCancel">Cancel</button>
+        <button class="btn btn-danger btn-sm" id="confirmOk">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'turboscribe_local_transcripts_v1';
+      const THEME_KEY = 'turboscribe_local_theme_v1';
+      const TRANSFORMERS_CDN = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+
+      const state = {
+        view: 'transcribe',
+        selectedModel: 'onnx-community/whisper-tiny',
+        selectedFile: null,
+        selectedFileUrl: null,
+        activeId: null,
+        viewerPlainMode: false,
+        dashFilter: 'all',
+        dashQuery: '',
+        viewerQuery: '',
+        transcripts: [],
+        worker: null,
+        loadedModel: null,
+        isBusy: false,
+        useWebGPU: false,
+        mediaRecorder: null,
+        recChunks: [],
+        recInterval: null,
+        recSeconds: 0,
+        speechRec: null,
+        isDictating: false,
+        confirmCallback: null
+      };
+
+      // DOM helpers
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(msg) {
+        const wrap = $('toastWrap');
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        wrap.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s';
+          setTimeout(() => el.remove(), 260);
+        }, 2800);
+      }
+
+      function openConfirm(title, message, onOk) {
+        $('confirmTitle').textContent = title;
+        $('confirmMessage').textContent = message;
+        state.confirmCallback = onOk;
+        $('confirmModal').classList.add('show');
+      }
+
+      function closeConfirm() {
+        $('confirmModal').classList.remove('show');
+        state.confirmCallback = null;
+      }
+
+      function loadStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) state.transcripts = parsed;
+          }
+          const savedTheme = localStorage.getItem(THEME_KEY);
+          if (savedTheme === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {
+          state.transcripts = [];
+        }
+      }
+
+      function saveStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.transcripts.slice(0, 100)));
+        } catch (e) {
+          showToast('Storage full — delete older transcripts if needed.');
+        }
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes || bytes < 0) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        let i = 0;
+        let v = bytes;
+        while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+        return v.toFixed(i === 0 ? 0 : 1) + ' ' + units[i];
+      }
+
+      function formatSec(sec) {
+        const s = Math.max(0, Number(sec) || 0);
+        const hrs = Math.floor(s / 3600);
+        const mins = Math.floor((s % 3600) / 60);
+        const secs = Math.floor(s % 60);
+        const pad = (n) => String(n).padStart(2, '0');
+        return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+      }
+
+      function formatSrtTime(sec) {
+        const s = Math.max(0, Number(sec) || 0);
+        const hrs = Math.floor(s / 3600);
+        const mins = Math.floor((s % 3600) / 60);
+        const secs = Math.floor(s % 60);
+        const ms = Math.round((s - Math.floor(s)) * 1000);
+        const pad = (n, l = 2) => String(n).padStart(l, '0');
+        return `${pad(hrs)}:${pad(mins)}:${pad(secs)},${pad(ms, 3)}`;
+      }
+
+      function formatVttTime(sec) {
+        return formatSrtTime(sec).replace(',', '.');
+      }
+
+      // Navigation
+      function switchView(viewName) {
+        state.view = viewName;
+        document.querySelectorAll('.view-section').forEach((el) => {
+          el.classList.toggle('active', el.id === 'view-' + viewName);
+        });
+        document.querySelectorAll('[data-view]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.view === viewName);
+        });
+        const titles = {
+          transcribe: 'Transcribe Audio & Video',
+          dashboard: 'Transcript Dashboard',
+          viewer: 'Transcript & Subtitle Editor',
+          offline: 'Offline Models & Storage'
+        };
+        $('pageTitle').textContent = titles[viewName] || 'TurboScribe Local';
+        if (viewName === 'dashboard') renderDashboard();
+        if (viewName === 'viewer') renderViewer();
+        if (viewName === 'offline') inspectCache();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // Network status
+      function updateOnlineStatus() {
+        const online = navigator.onLine;
+        const els = [
+          { pill: $('netStatusSidebar'), txt: $('netStatusTextSidebar') },
+          { pill: $('netStatusTop'), txt: $('netStatusTextTop') }
+        ];
+        els.forEach(({ pill, txt }) => {
+          pill.classList.remove('ready', 'offline');
+          pill.classList.add(online ? 'ready' : 'offline');
+          txt.textContent = online ? 'Online' : 'Offline Mode';
+        });
+      }
+
+      function updateModelBadge(modelId, statusText) {
+        const pill = $('modelStatusSidebar');
+        const txt = $('modelStatusTextSidebar');
+        const mob = $('mobileModelSub');
+        if (modelId) {
+          pill.classList.add('ready');
+          const short = modelId.split('/').pop();
+          txt.textContent = statusText || ('Ready: ' + short);
+          mob.textContent = 'Ready: ' + short;
+        } else {
+          pill.classList.remove('ready');
+          txt.textContent = statusText || 'Model not loaded';
+          mob.textContent = 'Android Browser Whisper';
+        }
+      }
+
+      function updateStats() {
+        const count = state.transcripts.length;
+        $('statTotal').textContent = String(count);
+        $('sidebarCount').textContent = String(count);
+      }
+
+      // File handling
+      function setSelectedFile(file) {
+        if (!file) return;
+        if (state.selectedFileUrl) {
+          URL.revokeObjectURL(state.selectedFileUrl);
+        }
+        state.selectedFile = file;
+        state.selectedFileUrl = URL.createObjectURL(file);
+        $('selectedFileName').textContent = file.name || 'Recorded Audio';
+        $('selectedFileMeta').textContent = `${formatBytes(file.size)} · ${file.type || 'audio/video'}`;
+        $('fileBanner').classList.add('show');
+        $('btnStartTranscribe').disabled = state.isBusy;
+      }
+
+      function clearSelectedFile() {
+        if (state.selectedFileUrl) {
+          URL.revokeObjectURL(state.selectedFileUrl);
+        }
+        state.selectedFile = null;
+        state.selectedFileUrl = null;
+        $('fileInput').value = '';
+        $('fileBanner').classList.remove('show');
+        $('btnStartTranscribe').disabled = true;
+      }
+
+      // Decode audio/video file to 16kHz mono Float32Array on main thread
+      async function decodeAudioTo16kMono(file) {
+        const arrayBuffer = await file.arrayBuffer();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) throw new Error('Web Audio API is not supported in this browser.');
+        const decodeCtx = new AudioCtx();
+        let audioBuffer;
+        try {
+          audioBuffer = await decodeCtx.decodeAudioData(arrayBuffer);
+        } finally {
+          if (decodeCtx.close) await decodeCtx.close().catch(() => {});
+        }
+
+        const duration = audioBuffer.duration;
+        const targetRate = 16000;
+        const length = Math.ceil(duration * targetRate);
+        const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        const offlineCtx = new OfflineCtx(1, length, targetRate);
+        const source = offlineCtx.createBufferSource();
+        source.buffer = audioBuffer;
+
+        const enhance = $('enhanceAudioToggle') && $('enhanceAudioToggle').checked;
+        if (enhance) {
+          const hpFilter = offlineCtx.createBiquadFilter();
+          hpFilter.type = 'highpass';
+          hpFilter.frequency.value = 85;
+          hpFilter.Q.value = 0.7;
+
+          const compressor = offlineCtx.createDynamicsCompressor();
+          compressor.threshold.value = -24;
+          compressor.knee.value = 18;
+          compressor.ratio.value = 4;
+          compressor.attack.value = 0.005;
+          compressor.release.value = 0.15;
+
+          source.connect(hpFilter);
+          hpFilter.connect(compressor);
+          compressor.connect(offlineCtx.destination);
+        } else {
+          source.connect(offlineCtx.destination);
+        }
+
+        source.start(0);
+        const rendered = await offlineCtx.startRendering();
+        const pcm = rendered.getChannelData(0);
+
+        if (enhance) {
+          let peak = 0;
+          for (let i = 0; i < pcm.length; i++) {
+            const a = Math.abs(pcm[i]);
+            if (a > peak) peak = a;
+          }
+          if (peak > 0.001 && peak < 0.95) {
+            const gain = 0.95 / peak;
+            for (let i = 0; i < pcm.length; i++) {
+              pcm[i] = Math.max(-1, Math.min(1, pcm[i] * gain));
+            }
+          }
+        }
+
+        return {
+          pcm,
+          duration
+        };
+      }
+
+      // Build Web Worker for Transformers.js Whisper
+      function createWhisperWorker() {
+        const workerCode = `
+          import { pipeline, env } from '${TRANSFORMERS_CDN}';
+          env.allowLocalModels = false;
+          env.useBrowserCache = true;
+          if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
+            const cores = (self.navigator && self.navigator.hardwareConcurrency) ? self.navigator.hardwareConcurrency : 4;
+            env.backends.onnx.wasm.numThreads = Math.min(4, Math.max(1, Math.floor(cores / 2)));
+          }
+
+          let currentModel = null;
+          let currentDevice = null;
+          let transcriber = null;
+
+          async function ensurePipeline(modelId, device) {
+            if (transcriber && currentModel === modelId && currentDevice === device) {
+              return transcriber;
+            }
+            transcriber = null;
+            self.postMessage({ type: 'stage', stage: 'Loading Whisper model (' + modelId.split('/').pop() + ')...' });
+            transcriber = await pipeline('automatic-speech-recognition', modelId, {
+              dtype: 'q8',
+              device: device,
+              session_options: { graphOptimizationLevel: 'basic' },
+              progress_callback: (data) => {
+                self.postMessage({ type: 'progress', data });
+              }
+            });
+            currentModel = modelId;
+            currentDevice = device;
+            self.postMessage({ type: 'model_ready', modelId });
+            return transcriber;
+          }
+
+          self.onmessage = async (e) => {
+            const msg = e.data;
+            try {
+              if (msg.type === 'preload') {
+                await ensurePipeline(msg.modelId, msg.device);
+                self.postMessage({ type: 'preload_done', modelId: msg.modelId });
+                return;
+              }
+              if (msg.type === 'transcribe') {
+                const pipe = await ensurePipeline(msg.modelId, msg.device);
+                self.postMessage({ type: 'stage', stage: 'Transcribing on-device... please wait' });
+                const opts = {
+                  chunk_length_s: 30,
+                  stride_length_s: 5,
+                  return_timestamps: true,
+                  task: msg.task || 'transcribe'
+                };
+                if (msg.language && msg.language !== 'auto') {
+                  opts.language = msg.language;
+                }
+                const result = await pipe(msg.audio, opts);
+                self.postMessage({ type: 'complete', result });
+              }
+            } catch (err) {
+              self.postMessage({
+                type: 'error',
+                message: (err && err.message) ? err.message : String(err)
+              });
+            }
+          };
+        `;
+        const blob = new Blob([workerCode], { type: 'application/javascript' });
+        const url = URL.createObjectURL(blob);
+        const w = new Worker(url, { type: 'module' });
+        URL.revokeObjectURL(url);
+        return w;
+      }
+
+      function setProgress(stage, pct, detail) {
+        $('progressBox').classList.add('show');
+        if (stage !== null) $('progressStage').textContent = stage;
+        if (pct !== null) {
+          const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+          $('progressPct').textContent = clamped + '%';
+          $('progressFill').style.width = clamped + '%';
+        }
+        if (detail !== null) $('progressDetail').textContent = detail;
+      }
+
+      function hideProgress() {
+        $('progressBox').classList.remove('show');
+      }
+
+      function terminateWorker() {
+        if (state.worker) {
+          state.worker.terminate();
+          state.worker = null;
+          state.loadedModel = null;
+        }
+      }
+
+      function ensureWorker() {
+        if (!state.worker) {
+          state.worker = createWhisperWorker();
+        }
+        return state.worker;
+      }
+
+      async function runWhisperJob({ mode, modelId, audioPcm, duration, fileName, language, task, outputMode }) {
+        if (state.isBusy) {
+          showToast('Another job is already running.');
+          return;
+        }
+        state.isBusy = true;
+        $('btnStartTranscribe').disabled = true;
+        const device = (state.useWebGPU && navigator.gpu) ? 'webgpu' : 'wasm';
+        const fileProgress = {};
+
+        try {
+          const worker = ensureWorker();
+          await new Promise((resolve, reject) => {
+            worker.onmessage = (e) => {
+              const msg = e.data;
+              if (msg.type === 'stage') {
+                setProgress(msg.stage, mode === 'transcribe' ? 65 : 25, 'Running locally on your device...');
+              } else if (msg.type === 'progress' && msg.data) {
+                const d = msg.data;
+                if (d.status === 'progress' && d.file) {
+                  fileProgress[d.file] = d.progress || 0;
+                  const vals = Object.values(fileProgress);
+                  const avg = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
+                  const loadedTxt = d.loaded && d.total ? `${formatBytes(d.loaded)} / ${formatBytes(d.total)}` : `${Math.round(d.progress || 0)}%`;
+                  setProgress(`Downloading ${d.file.split('/').pop()}...`, avg, `Cached automatically for offline use (${loadedTxt})`);
+                } else if (d.status === 'done' && d.file) {
+                  fileProgress[d.file] = 100;
+                }
+              } else if (msg.type === 'model_ready') {
+                state.loadedModel = msg.modelId;
+                updateModelBadge(msg.modelId);
+              } else if (msg.type === 'preload_done') {
+                setProgress('Model cached & ready for offline use!', 100, modelId);
+                showToast('Model downloaded & cached in browser!');
+                inspectCache();
+                resolve();
+              } else if (msg.type === 'complete') {
+                setProgress('Done!', 100, 'Saving transcript...');
+                const result = msg.result || {};
+                const rawChunks = Array.isArray(result.chunks) && result.chunks.length > 0
+                  ? result.chunks
+                  : [{ timestamp: [0, duration || 0], text: (result.text || '').trim() }];
+
+                const toHinglish = outputMode === 'hindi_hinglish';
+                const segments = rawChunks.map((c, idx) => {
+                  const rawTxt = (c.text || '').trim();
+                  return {
+                    id: 's_' + idx,
+                    start: Array.isArray(c.timestamp) && typeof c.timestamp[0] === 'number' ? c.timestamp[0] : 0,
+                    end: Array.isArray(c.timestamp) && typeof c.timestamp[1] === 'number' ? c.timestamp[1] : (duration || 0),
+                    text: toHinglish ? devanagariToHinglish(rawTxt) : rawTxt
+                  };
+                }).filter((s) => s.text.length > 0);
+
+                const rawFull = (result.text || '').trim();
+                const fullText = segments.map((s) => s.text).join(' ').trim() || (toHinglish ? devanagariToHinglish(rawFull) : rawFull) || '(No speech detected)';
+                const entry = {
+                  id: 'tr_' + Date.now(),
+                  title: (fileName || 'Audio Recording').replace(/\.[^/.]+$/, ''),
+                  createdAt: new Date().toISOString(),
+                  duration: duration || 0,
+                  language: language || 'auto',
+                  task: task || 'transcribe',
+                  model: modelId.split('/').pop(),
+                  starred: false,
+                  text: fullText,
+                  segments: segments.length ? segments : [{ id: 's_0', start: 0, end: duration || 0, text: fullText }],
+                  audioUrl: state.selectedFileUrl || null
+                };
+
+                state.transcripts.unshift(entry);
+                saveStorage();
+                updateStats();
+                state.activeId = entry.id;
+                showToast('Transcription complete!');
+                setTimeout(() => {
+                  hideProgress();
+                  switchView('viewer');
+                }, 400);
+                resolve();
+              } else if (msg.type === 'error') {
+                reject(new Error(msg.message || 'Whisper engine error'));
+              }
+            };
+
+            worker.onerror = (err) => {
+              reject(new Error(err.message || 'Worker failed to load. Check internet for first-time model download.'));
+            };
+
+            if (mode === 'preload') {
+              setProgress('Connecting to model cache...', 5, 'Downloading once so it works offline later.');
+              worker.postMessage({ type: 'preload', modelId, device });
+            } else {
+              worker.postMessage(
+                { type: 'transcribe', modelId, device, audio: audioPcm, language, task },
+                [audioPcm.buffer]
+              );
+            }
+          });
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          setProgress('Failed', 0, msg);
+          showToast('Error: ' + msg);
+          terminateWorker();
+        } finally {
+          state.isBusy = false;
+          $('btnStartTranscribe').disabled = !state.selectedFile;
+        }
+      }
+
+      async function handleStartTranscribe() {
+        if (!state.selectedFile) {
+          showToast('Please select an audio or video file first.');
+          return;
+        }
+        try {
+          setProgress('Decoding audio to 16kHz...', 12, 'Processing locally on your Android browser...');
+          const { pcm, duration } = await decodeAudioTo16kMono(state.selectedFile);
+          const rawTask = $('taskSelect').value;
+          const whisperTask = rawTask === 'translate' ? 'translate' : 'transcribe';
+          const whisperLang = (rawTask === 'hindi_devanagari' || rawTask === 'hindi_hinglish')
+            ? 'hindi'
+            : $('langSelect').value;
+          await runWhisperJob({
+            mode: 'transcribe',
+            modelId: state.selectedModel,
+            audioPcm: pcm,
+            duration,
+            fileName: state.selectedFile.name,
+            language: whisperLang,
+            task: whisperTask,
+            outputMode: rawTask
+          });
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          setProgress('Audio decode error', 0, msg);
+          showToast('Could not decode audio: ' + msg);
+          state.isBusy = false;
+          $('btnStartTranscribe').disabled = !state.selectedFile;
+        }
+      }
+
+      // Voice Recorder (MediaRecorder -> Blob -> File)
+      async function toggleRecording() {
+        if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+          state.mediaRecorder.stop();
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Microphone recording is not supported in this browser.');
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          state.recChunks = [];
+          const recorder = new MediaRecorder(stream);
+          state.mediaRecorder = recorder;
+
+          recorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) state.recChunks.push(e.data);
+          };
+
+          recorder.onstop = () => {
+            stream.getTracks().forEach((t) => t.stop());
+            clearInterval(state.recInterval);
+            state.recInterval = null;
+            $('recIndicator').classList.remove('active');
+            $('recBtnLabel').textContent = 'Record Voice (Whisper)';
+            const blob = new Blob(state.recChunks, { type: recorder.mimeType || 'audio/webm' });
+            const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '-');
+            const file = new File([blob], `Voice_Note_${stamp}.webm`, { type: blob.type });
+            setSelectedFile(file);
+            showToast('Voice recorded! Tap "Transcribe On-Device".');
+          };
+
+          recorder.start();
+          state.recSeconds = 0;
+          $('recTimer').textContent = '00:00';
+          $('recIndicator').classList.add('active');
+          $('recBtnLabel').textContent = 'Stop Recording';
+          clearInterval(state.recInterval);
+          state.recInterval = setInterval(() => {
+            state.recSeconds++;
+            $('recTimer').textContent = formatSec(state.recSeconds);
+          }, 1000);
+        } catch (err) {
+          showToast('Microphone permission denied or unavailable.');
+        }
+      }
+
+      // Instant Android Browser Dictation (Web Speech API)
+      function toggleLiveDictation() {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+          showToast('Live Speech Recognition is not available here. Use Whisper upload instead.');
+          return;
+        }
+        if (state.isDictating && state.speechRec) {
+          state.speechRec.stop();
+          return;
+        }
+        const rec = new SpeechRec();
+        const langMap = {
+          hindi: 'hi-IN',
+          english: 'en-IN',
+          urdu: 'ur-IN',
+          bengali: 'bn-IN',
+          tamil: 'ta-IN',
+          telugu: 'te-IN',
+          marathi: 'mr-IN',
+          gujarati: 'gu-IN',
+          punjabi: 'pa-IN',
+          spanish: 'es-ES',
+          french: 'fr-FR',
+          japanese: 'ja-JP',
+          korean: 'ko-KR',
+          auto: 'hi-IN'
+        };
+        rec.lang = langMap[$('langSelect').value] || 'hi-IN';
+        rec.continuous = true;
+        rec.interimResults = true;
+
+        let finalTranscript = $('liveDictateText').value ? $('liveDictateText').value + ' ' : '';
+
+        rec.onstart = () => {
+          state.isDictating = true;
+          $('liveDictateBox').classList.add('show');
+          $('liveBtnLabel').textContent = 'Stop Dictation';
+          showToast('Listening... (' + rec.lang + ')');
+        };
+
+        rec.onresult = (event) => {
+          let interim = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const t = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += t + ' ';
+            } else {
+              interim += t;
+            }
+          }
+          $('liveDictateText').value = (finalTranscript + interim).trim();
+        };
+
+        rec.onerror = (e) => {
+          showToast('Dictation stopped: ' + (e.error || 'error'));
+        };
+
+        rec.onend = () => {
+          state.isDictating = false;
+          $('liveBtnLabel').textContent = 'Instant Mic Dictation';
+        };
+
+        state.speechRec = rec;
+        rec.start();
+      }
+
+      function saveLiveDictation() {
+        const txt = $('liveDictateText').value.trim();
+        if (!txt) {
+          showToast('Dictation box is empty.');
+          return;
+        }
+        const sentences = txt.split(/(?<=[.!?।])\s+/).filter(Boolean);
+        const segments = sentences.map((s, idx) => ({
+          id: 'ls_' + idx,
+          start: idx * 4,
+          end: (idx + 1) * 4,
+          text: s.trim()
+        }));
+        const entry = {
+          id: 'tr_' + Date.now(),
+          title: 'Live Dictation ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          createdAt: new Date().toISOString(),
+          duration: segments.length * 4,
+          language: $('langSelect').value,
+          task: 'transcribe',
+          model: 'android-speech',
+          starred: false,
+          text: txt,
+          segments
+        };
+        state.transcripts.unshift(entry);
+        saveStorage();
+        updateStats();
+        state.activeId = entry.id;
+        $('liveDictateText').value = '';
+        $('liveDictateBox').classList.remove('show');
+        showToast('Saved to Dashboard!');
+        switchView('viewer');
+      }
+
+      // Demo Sample Transcript
+      function loadSampleTranscript() {
+        const sample = {
+          id: 'tr_demo_' + Date.now(),
+          title: 'Demo — Hindi Story Voiceover Sample',
+          createdAt: new Date().toISOString(),
+          duration: 18,
+          language: 'hindi',
+          task: 'transcribe',
+          model: 'whisper-base (demo)',
+          starred: true,
+          text: 'Namaste dosto, aaj ki kahani mein hum dekhenge kaise ek aam insaan apni mehnat se sab kuch badal deta hai. Pehle part mein aapne dekha ki uske paas koi rasta nahi tha, lekin ab uska naya safar shuru ho chuka hai.',
+          segments: [
+            { id: 'd_0', start: 0, end: 5.5, text: 'Namaste dosto, aaj ki kahani mein hum dekhenge kaise ek aam insaan apni mehnat se sab kuch badal deta hai.' },
+            { id: 'd_1', start: 5.5, end: 12.2, text: 'Pehle part mein aapne dekha ki uske paas koi rasta nahi tha,' },
+            { id: 'd_2', start: 12.2, end: 18.0, text: 'lekin ab uska naya safar shuru ho chuka hai.' }
+          ]
+        };
+        state.transcripts.unshift(sample);
+        saveStorage();
+        updateStats();
+        state.activeId = sample.id;
+        showToast('Demo transcript loaded — test SRT/VTT/TXT export!');
+        switchView('viewer');
+      }
+
+      // Render Dashboard
+      function renderDashboard() {
+        const list = $('transcriptList');
+        const q = state.dashQuery.toLowerCase().trim();
+        const filtered = state.transcripts.filter((item) => {
+          if (state.dashFilter === 'starred' && !item.starred) return false;
+          if (state.dashFilter === 'hindi' && item.language !== 'hindi') return false;
+          if (state.dashFilter === 'english' && item.language !== 'english') return false;
+          if (q) {
+            const hay = (item.title + ' ' + item.text).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          list.innerHTML = `
+            <div class="empty-state">
+              <h3>No transcripts found</h3>
+              <p>Upload an audio/video file or try the Demo Transcript to see your dashboard in action.</p>
+            </div>
+          `;
+          return;
+        }
+
+        list.innerHTML = '';
+        filtered.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 't-item';
+          row.dataset.id = item.id;
+
+          const dateStr = new Date(item.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+          const wordCount = (item.text || '').trim().split(/\s+/).filter(Boolean).length;
+
+          row.innerHTML = `
+            <div class="t-item-main">
+              <div class="t-item-title">${escapeHtml(item.title)}</div>
+              <div class="t-item-preview">${escapeHtml(item.text || '')}</div>
+              <div class="t-item-meta">
+                <span class="meta-chip">${escapeHtml(item.language || 'auto')}</span>
+                <span class="meta-chip">${escapeHtml(item.model || 'whisper')}</span>
+                <span>${formatSec(item.duration)}</span>
+                <span>· ${wordCount} words</span>
+                <span>· ${dateStr}</span>
+              </div>
+            </div>
+            <div class="t-item-actions">
+              <button class="icon-btn" data-action="star" data-id="${item.id}" title="Star" aria-label="Star" style="${item.starred ? 'color:#f59e0b;border-color:#f59e0b;' : ''}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="${item.starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              </button>
+              <button class="icon-btn" data-action="delete" data-id="${item.id}" title="Delete" aria-label="Delete" style="color:var(--danger);">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              </button>
+            </div>
+          `;
+          list.appendChild(row);
+        });
+      }
+
+      function devanagariToHinglish(text) {
+        if (!text) return '';
+        const vowels = {
+          'अ':'a','आ':'aa','इ':'i','ई':'ee','उ':'u','ऊ':'oo','ऋ':'ri',
+          'ए':'e','ऐ':'ai','ओ':'o','औ':'au','अं':'an','अः':'ah','ऑ':'o','ऍ':'e'
+        };
+        const matras = {
+          'ा':'a','ि':'i','ी':'ee','ु':'u','ू':'oo','ृ':'ri',
+          'े':'e','ै':'ai','ो':'o','ौ':'au','ॉ':'o','ॅ':'e','्':''
+        };
+        const consonants = {
+          'क':'k','ख':'kh','ग':'g','घ':'gh','ङ':'ng',
+          'च':'ch','छ':'chh','ज':'j','झ':'jh','ञ':'ny',
+          'ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n',
+          'त':'t','थ':'th','द':'d','ध':'dh','न':'n',
+          'प':'p','फ':'ph','ब':'b','भ':'bh','म':'m',
+          'य':'y','र':'r','ल':'l','व':'v','श':'sh','ष':'sh','स':'s','ह':'h',
+          'क़':'q','ख़':'kh','ग़':'gh','ज़':'z','ड़':'r','ढ़':'rh','फ़':'f','ळ':'l'
+        };
+        const digits = {'०':'0','१':'1','२':'2','३':'3','४':'4','५':'5','६':'6','७':'7','८':'8','९':'9'};
+        let out = '';
+        const chars = Array.from(text);
+        for (let i = 0; i < chars.length; i++) {
+          const ch = chars[i];
+          const next = chars[i + 1] || '';
+          if (ch === '।') { out += '.'; continue; }
+          if (ch === 'ं' || ch === 'ँ') { out += 'n'; continue; }
+          if (ch === 'ः') { out += 'h'; continue; }
+          if (digits[ch]) { out += digits[ch]; continue; }
+          if (vowels[ch]) { out += vowels[ch]; continue; }
+          if (consonants[ch]) {
+            let base = consonants[ch];
+            if (next === '़') {
+              const nuktaMap = {'क':'q','ख':'kh','ग':'gh','ज':'z','ड':'r','ढ':'rh','फ':'f'};
+              if (nuktaMap[ch]) base = nuktaMap[ch];
+              i++;
+            }
+            const after = chars[i + 1] || '';
+            if (after === '्') {
+              out += base;
+              i++;
+            } else if (matras[after] !== undefined) {
+              out += base + matras[after];
+              i++;
+            } else {
+              const isWordEnd = !after || /[\s.,!?;:()\[\]"'\-।]/.test(after);
+              out += base + (isWordEnd ? '' : 'a');
+            }
+            continue;
+          }
+          if (matras[ch] !== undefined) { out += matras[ch]; continue; }
+          out += ch;
+        }
+        return out.replace(/\s+\./g, '.').trim();
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getActiveTranscript() {
+        return state.transcripts.find((t) => t.id === state.activeId) || null;
+      }
+
+      // Render Transcript Viewer
+      function renderViewer() {
+        const item = getActiveTranscript();
+        if (!item) {
+          $('viewerEmpty').style.display = 'block';
+          $('viewerContent').style.display = 'none';
+          return;
+        }
+        $('viewerEmpty').style.display = 'none';
+        $('viewerContent').style.display = 'block';
+
+        $('viewerTitleInput').value = item.title;
+        const words = (item.text || '').trim().split(/\s+/).filter(Boolean).length;
+        $('viewerMeta').innerHTML = `
+          <span class="meta-chip">${escapeHtml(item.language)}</span>
+          <span class="meta-chip">${escapeHtml(item.model)}</span>
+          <span>${formatSec(item.duration)}</span>
+          <span>· ${words} words</span>
+        `;
+
+        const starBtn = $('btnToggleStar');
+        starBtn.style.color = item.starred ? '#f59e0b' : '';
+        starBtn.querySelector('polygon').setAttribute('fill', item.starred ? 'currentColor' : 'none');
+
+        const audio = $('viewerAudio');
+        if (item.audioUrl) {
+          if (audio.src !== item.audioUrl) audio.src = item.audioUrl;
+          audio.classList.add('show');
+        } else {
+          audio.classList.remove('show');
+        }
+
+        $('btnToggleViewMode').textContent = state.viewerPlainMode ? 'Timestamps View' : 'Plain Text View';
+
+        if (state.viewerPlainMode) {
+          $('segmentList').style.display = 'none';
+          $('plainTextArea').style.display = 'block';
+          $('plainTextArea').value = item.text || '';
+        } else {
+          $('segmentList').style.display = 'flex';
+          $('plainTextArea').style.display = 'none';
+          const segWrap = $('segmentList');
+          segWrap.innerHTML = '';
+          const q = state.viewerQuery.toLowerCase().trim();
+          const segs = Array.isArray(item.segments) && item.segments.length
+            ? item.segments
+            : [{ id: 's_0', start: 0, end: item.duration || 0, text: item.text || '' }];
+
+          segs.forEach((seg, idx) => {
+            if (q && !seg.text.toLowerCase().includes(q)) return;
+            const row = document.createElement('div');
+            row.className = 'seg-row';
+
+            const timeBtn = document.createElement('button');
+            timeBtn.className = 'seg-time';
+            timeBtn.type = 'button';
+            timeBtn.textContent = formatSec(seg.start);
+            timeBtn.title = 'Jump to ' + formatSec(seg.start);
+            timeBtn.addEventListener('click', () => {
+              if (item.audioUrl) {
+                audio.currentTime = seg.start;
+                audio.play().catch(() => {});
+              } else {
+                showToast('Timestamp: ' + formatSec(seg.start) + ' → ' + formatSec(seg.end));
+              }
+            });
+
+            const ta = document.createElement('textarea');
+            ta.className = 'seg-text';
+            ta.rows = 1;
+            ta.value = seg.text;
+            ta.addEventListener('input', () => {
+              ta.style.height = 'auto';
+              ta.style.height = ta.scrollHeight + 'px';
+              item.segments[idx].text = ta.value;
+              item.text = item.segments.map((s) => s.text.trim()).filter(Boolean).join(' ');
+              saveStorage();
+            });
+
+            row.appendChild(timeBtn);
+            row.appendChild(ta);
+            segWrap.appendChild(row);
+            requestAnimationFrame(() => {
+              ta.style.height = 'auto';
+              ta.style.height = ta.scrollHeight + 'px';
+            });
+          });
+        }
+      }
+
+      // Copy & Export
+      function copyToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast('Transcript copied!'),
+            () => fallbackCopy(text)
+          );
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Transcript copied!');
+        } catch (e) {
+          showToast('Copy failed — select text manually.');
+        }
+        ta.remove();
+      }
+
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Downloaded ' + filename);
+      }
+
+      function exportActive(format) {
+        const item = getActiveTranscript();
+        if (!item) return;
+        const safeName = (item.title || 'transcript').replace(/[^a-z0-9_\-\u0900-\u097F]+/gi, '_').slice(0, 60);
+        const segs = Array.isArray(item.segments) && item.segments.length
+          ? item.segments
+          : [{ start: 0, end: item.duration || 5, text: item.text || '' }];
+
+        if (format === 'txt') {
+          const out = segs.map((s) => `[${formatSec(s.start)}] ${s.text}`).join('\n');
+          downloadFile(safeName + '.txt', out, 'text/plain;charset=utf-8');
+        } else if (format === 'srt') {
+          const out = segs.map((s, i) => {
+            const end = s.end > s.start ? s.end : s.start + 2.5;
+            return `${i + 1}\n${formatSrtTime(s.start)} --> ${formatSrtTime(end)}\n${s.text}\n`;
+          }).join('\n');
+          downloadFile(safeName + '.srt', out, 'application/x-subrip;charset=utf-8');
+        } else if (format === 'vtt') {
+          const body = segs.map((s) => {
+            const end = s.end > s.start ? s.end : s.start + 2.5;
+            return `${formatVttTime(s.start)} --> ${formatVttTime(end)}\n${s.text}\n`;
+          }).join('\n');
+          downloadFile(safeName + '.vtt', 'WEBVTT\n\n' + body, 'text/vtt;charset=utf-8');
+        }
+      }
+
+      // Inspect Browser Cache Storage for Transformers.js
+      async function inspectCache() {
+        const hasGPU = Boolean(navigator.gpu);
+        $('deviceEngineVal').textContent = hasGPU ? 'WASM + WebGPU Available' : 'WASM (CPU)';
+        $('webgpuToggle').disabled = !hasGPU;
+
+        if (!('caches' in window)) {
+          $('cachedFilesCount').textContent = 'Unavailable';
+          return;
+        }
+        try {
+          const keys = await caches.keys();
+          let count = 0;
+          for (const k of keys) {
+            if (k.toLowerCase().includes('transformers')) {
+              const cache = await caches.open(k);
+              const reqs = await cache.keys();
+              count += reqs.length;
+            }
+          }
+          $('cachedFilesCount').textContent = count > 0 ? `${count} files cached` : '0 (Not downloaded yet)';
+        } catch (e) {
+          $('cachedFilesCount').textContent = 'Protected / Sandbox';
+        }
+      }
+
+      async function clearModelCache() {
+        if (!('caches' in window)) {
+          showToast('Cache API not available.');
+          return;
+        }
+        try {
+          const keys = await caches.keys();
+          let deleted = 0;
+          for (const k of keys) {
+            if (k.toLowerCase().includes('transformers')) {
+              await caches.delete(k);
+              deleted++;
+            }
+          }
+          terminateWorker();
+          updateModelBadge(null);
+          inspectCache();
+          showToast(deleted > 0 ? 'Cached Whisper models cleared.' : 'No cached models found.');
+        } catch (e) {
+          showToast('Could not clear cache.');
+        }
+      }
+
+      // Wire up all events
+      function bindEvents() {
+        document.querySelectorAll('[data-view]').forEach((btn) => {
+          btn.addEventListener('click', () => switchView(btn.dataset.view));
+        });
+
+        $('themeToggle').addEventListener('click', () => {
+          const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+          if (isDark) {
+            document.documentElement.removeAttribute('data-theme');
+            try { localStorage.setItem(THEME_KEY, 'light'); } catch (e) {}
+          } else {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            try { localStorage.setItem(THEME_KEY, 'dark'); } catch (e) {}
+          }
+        });
+
+        // Dropzone
+        const dz = $('dropzone');
+        dz.addEventListener('click', () => $('fileInput').click());
+        dz.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('fileInput').click(); }
+        });
+        dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+        dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+        dz.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dz.classList.remove('dragover');
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+            setSelectedFile(e.dataTransfer.files[0]);
+          }
+        });
+        $('fileInput').addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) setSelectedFile(e.target.files[0]);
+        });
+        $('btnClearFile').addEventListener('click', clearSelectedFile);
+
+        // Mode cards
+        document.querySelectorAll('.mode-card').forEach((card) => {
+          card.addEventListener('click', () => {
+            document.querySelectorAll('.mode-card').forEach((c) => c.classList.remove('selected'));
+            card.classList.add('selected');
+            state.selectedModel = card.dataset.model;
+          });
+        });
+
+        $('btnStartTranscribe').addEventListener('click', handleStartTranscribe);
+        $('btnCancelJob').addEventListener('click', () => {
+          terminateWorker();
+          state.isBusy = false;
+          $('btnStartTranscribe').disabled = !state.selectedFile;
+          hideProgress();
+          showToast('Transcription canceled.');
+        });
+
+        $('btnRecord').addEventListener('click', toggleRecording);
+        $('btnLiveDictate').addEventListener('click', toggleLiveDictation);
+        $('btnSaveLive').addEventListener('click', saveLiveDictation);
+        $('btnLoadSample').addEventListener('click', loadSampleTranscript);
+        $('btnNewFromDash').addEventListener('click', () => switchView('transcribe'));
+        $('btnGoTranscribe').addEventListener('click', () => switchView('transcribe'));
+
+        // Dashboard search & filters
+        $('dashSearch').addEventListener('input', (e) => {
+          state.dashQuery = e.target.value;
+          renderDashboard();
+        });
+        $('dashFilters').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-filter]');
+          if (!btn) return;
+          document.querySelectorAll('#dashFilters .pill-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.dashFilter = btn.dataset.filter;
+          renderDashboard();
+        });
+
+        // Dashboard list delegation
+        $('transcriptList').addEventListener('click', (e) => {
+          const actionBtn = e.target.closest('[data-action]');
+          if (actionBtn) {
+            e.stopPropagation();
+            const id = actionBtn.dataset.id;
+            const action = actionBtn.dataset.action;
+            if (action === 'star') {
+              const item = state.transcripts.find((t) => t.id === id);
+              if (item) {
+                item.starred = !item.starred;
+                saveStorage();
+                renderDashboard();
+              }
+            } else if (action === 'delete') {
+              openConfirm('Delete Transcript?', 'This transcript will be removed from your local dashboard.', () => {
+                state.transcripts = state.transcripts.filter((t) => t.id !== id);
+                if (state.activeId === id) state.activeId = null;
+                saveStorage();
+                updateStats();
+                renderDashboard();
+                showToast('Transcript deleted.');
+              });
+            }
+            return;
+          }
+          const row = e.target.closest('.t-item[data-id]');
+          if (row) {
+            state.activeId = row.dataset.id;
+            switchView('viewer');
+          }
+        });
+
+        // Viewer controls
+        $('viewerTitleInput').addEventListener('input', (e) => {
+          const item = getActiveTranscript();
+          if (item) {
+            item.title = e.target.value;
+            saveStorage();
+          }
+        });
+        $('btnToggleStar').addEventListener('click', () => {
+          const item = getActiveTranscript();
+          if (!item) return;
+          item.starred = !item.starred;
+          saveStorage();
+          renderViewer();
+        });
+        $('btnDeleteActive').addEventListener('click', () => {
+          const item = getActiveTranscript();
+          if (!item) return;
+          openConfirm('Delete Transcript?', `Delete "${item.title}" from your device?`, () => {
+            state.transcripts = state.transcripts.filter((t) => t.id !== item.id);
+            state.activeId = null;
+            saveStorage();
+            updateStats();
+            renderViewer();
+            showToast('Transcript deleted.');
+          });
+        });
+        $('btnCopyText').addEventListener('click', () => {
+          const item = getActiveTranscript();
+          if (item) copyToClipboard(item.text || '');
+        });
+        $('btnExportTXT').addEventListener('click', () => exportActive('txt'));
+        $('btnExportSRT').addEventListener('click', () => exportActive('srt'));
+        $('btnExportVTT').addEventListener('click', () => exportActive('vtt'));
+        $('btnConvertHinglish').addEventListener('click', () => {
+          const item = getActiveTranscript();
+          if (!item) return;
+          if (Array.isArray(item.segments)) {
+            item.segments = item.segments.map((seg) => ({
+              ...seg,
+              text: devanagariToHinglish(seg.text)
+            }));
+            item.text = item.segments.map((seg) => seg.text.trim()).filter(Boolean).join(' ');
+          } else {
+            item.text = devanagariToHinglish(item.text || '');
+          }
+          saveStorage();
+          renderViewer();
+          showToast('Converted Hindi text to Hinglish!');
+        });
+        $('btnToggleViewMode').addEventListener('click', () => {
+          state.viewerPlainMode = !state.viewerPlainMode;
+          renderViewer();
+        });
+        $('viewerSearch').addEventListener('input', (e) => {
+          state.viewerQuery = e.target.value;
+          renderViewer();
+        });
+        $('plainTextArea').addEventListener('input', (e) => {
+          const item = getActiveTranscript();
+          if (item) {
+            item.text = e.target.value;
+            saveStorage();
+          }
+        });
+
+        // Offline model controls
+        document.querySelectorAll('[data-preload]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            switchView('transcribe');
+            runWhisperJob({ mode: 'preload', modelId: btn.dataset.preload });
+          });
+        });
+        $('btnRefreshCache').addEventListener('click', inspectCache);
+        $('webgpuToggle').addEventListener('change', (e) => {
+          state.useWebGPU = e.target.checked;
+          showToast(state.useWebGPU ? 'WebGPU enabled for next run.' : 'Switched to WASM CPU mode.');
+        });
+        $('btnClearCache').addEventListener('click', () => {
+          openConfirm('Clear Cached Models?', 'This deletes downloaded Whisper ONNX files from your browser cache.', clearModelCache);
+        });
+
+        // Modal controls
+        $('confirmCancel').addEventListener('click', closeConfirm);
+        $('confirmOk').addEventListener('click', () => {
+          const fn = state.confirmCallback;
+          closeConfirm();
+          if (fn) fn();
+        });
+        $('confirmModal').addEventListener('click', (e) => {
+          if (e.target === $('confirmModal')) closeConfirm();
+        });
+
+        window.addEventListener('online', updateOnlineStatus);
+        window.addEventListener('offline', updateOnlineStatus);
+      }
+
+      // Init
+      loadStorage();
+      bindEvents();
+      updateOnlineStatus();
+      updateStats();
+      inspectCache();
+    })();
+  </script>
+</body>
+</html>
