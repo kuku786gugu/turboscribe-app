@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.TurboScribePro" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">#6366F1</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="android:statusBarColor">#0B1120</item>
-        <item name="android:navigationBarColor">#0B1120</item>
-        <item name="android:windowBackground">#0B1120</item>
+    <style name="Theme.TurboScribeProV5" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/accent_mint</item>
+        <item name="colorOnPrimary">@color/text_on_mint</item>
+        <item name="colorSecondary">@color/accent_cyan</item>
+        <item name="android:colorBackground">@color/bg_canvas</item>
+        <item name="colorSurface">@color/bg_card</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="android:statusBarColor">@color/bg_canvas</item>
+        <item name="android:navigationBarColor">@color/bg_canvas</item>
     </style>
 </resources>

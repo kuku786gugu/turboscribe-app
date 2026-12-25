@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TurboScribe Pro v5</string>
+    <string name="brand_title">TurboScribe</string>
+    <string name="brand_badge">PRO v5</string>
+    <string name="offline_status">100% OFFLINE</string>
+    <string name="tab_sync">Sync 13A</string>
+    <string name="tab_fix">Fix Text</string>
+    <string name="tab_export">Export 14A</string>
+    <string name="pick_audio_title">Tap to Load Audio / Video</string>
+    <string name="pick_audio_sub">MP3, WAV, M4A, AAC, MP4 • Local 16kHz VAD Engine</string>
+    <string name="script_hint">Yahan apni 13A ki asli Hindi script paste karein (ya .txt file load karein)…</string>
+    <string name="raw_transcript_hint">Yahan raw Whisper / TurboScribe transcript paste karein jisme spelling ya outro fix karna hai…</string>
+    <string name="btn_generate_sync">Generate 14A Timestamps</string>
+    <string name="btn_run_autofix">Run 13A Auto-Fix &amp; Re-Slice</string>
+    <string name="btn_copy_sameformat">Copy 14A TXT</string>
+    <string name="btn_save_txt">Save .TXT</string>
+    <string name="btn_save_srt">Save .SRT</string>
+</resources>

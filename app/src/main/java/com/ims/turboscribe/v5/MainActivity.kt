@@ -1,0 +1,526 @@
+package com.ims.turboscribe.v5
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Context
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.view.View
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.BufferedReader
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStreamReader
+import java.util.Locale
+
+class MainActivity : AppCompatActivity() {
+
+    private val prefs by lazy { getSharedPreferences("turboscribe_v5_prefs", Context.MODE_PRIVATE) }
+
+    private lateinit var tabSync: TextView
+    private lateinit var tabFix: TextView
+    private lateinit var tabExport: TextView
+    private lateinit var panelSync: View
+    private lateinit var panelFix: View
+    private lateinit var panelExport: View
+
+    private lateinit var tvStatusBanner: TextView
+    private lateinit var progressBar: ProgressBar
+    private lateinit var tvAudioName: TextView
+    private lateinit var tvAudioMeta: TextView
+    private lateinit var waveformView: WaveformView
+
+    private lateinit var chipPacingFast: TextView
+    private lateinit var chipPacingBalanced: TextView
+    private lateinit var chipPacingCinema: TextView
+    private lateinit var cbOutroGuard: CheckBox
+
+    private lateinit var etScript13A: EditText
+    private lateinit var etRawTranscript: EditText
+    private lateinit var etOptionalApiKey: EditText
+    private lateinit var tvExportSummary: TextView
+    private lateinit var rvBeats: RecyclerView
+
+    private lateinit var beatAdapter: BeatAdapter
+
+    private var selectedAudioUri: Uri? = null
+    private var currentAnalysis: AudioAnalysis? = null
+    private var currentBeats: MutableList<BeatItem> = mutableListOf()
+    private var selectedPreset: PacingPreset = PacingPreset.FAST_14A
+
+    private var mediaPlayer: MediaPlayer? = null
+    private var playbackStopJob: Job? = null
+
+    private val pickAudioLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            selectedAudioUri = uri
+            runAudioAnalysis(uri)
+        }
+    }
+
+    private val pickScriptLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            loadTextFromUri(uri)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        bindViews()
+        setupTabs()
+        setupPacingChips()
+        setupActions()
+
+        etOptionalApiKey.setText(prefs.getString("whisper_api_key", "") ?: "")
+    }
+
+    private fun bindViews() {
+        tabSync = findViewById(R.id.tabSync)
+        tabFix = findViewById(R.id.tabFix)
+        tabExport = findViewById(R.id.tabExport)
+        panelSync = findViewById(R.id.panelSync)
+        panelFix = findViewById(R.id.panelFix)
+        panelExport = findViewById(R.id.panelExport)
+
+        tvStatusBanner = findViewById(R.id.tvStatusBanner)
+        progressBar = findViewById(R.id.progressBar)
+        tvAudioName = findViewById(R.id.tvAudioName)
+        tvAudioMeta = findViewById(R.id.tvAudioMeta)
+        waveformView = findViewById(R.id.waveformView)
+
+        chipPacingFast = findViewById(R.id.chipPacingFast)
+        chipPacingBalanced = findViewById(R.id.chipPacingBalanced)
+        chipPacingCinema = findViewById(R.id.chipPacingCinema)
+        cbOutroGuard = findViewById(R.id.cbOutroGuard)
+
+        etScript13A = findViewById(R.id.etScript13A)
+        etRawTranscript = findViewById(R.id.etRawTranscript)
+        etOptionalApiKey = findViewById(R.id.etOptionalApiKey)
+        tvExportSummary = findViewById(R.id.tvExportSummary)
+        rvBeats = findViewById(R.id.rvBeats)
+
+        beatAdapter = BeatAdapter(
+            onPlayClick = { beat -> playBeatPreview(beat) },
+            onEditClick = { beat -> showEditBeatDialog(beat) }
+        )
+        rvBeats.layoutManager = LinearLayoutManager(this)
+        rvBeats.adapter = beatAdapter
+    }
+
+    private fun setupTabs() {
+        tabSync.setOnClickListener { switchTab(0) }
+        tabFix.setOnClickListener { switchTab(1) }
+        tabExport.setOnClickListener { switchTab(2) }
+    }
+
+    private fun switchTab(index: Int) {
+        panelSync.visibility = if (index == 0) View.VISIBLE else View.GONE
+        panelFix.visibility = if (index == 1) View.VISIBLE else View.GONE
+        panelExport.visibility = if (index == 2) View.VISIBLE else View.GONE
+
+        val tabs = listOf(tabSync, tabFix, tabExport)
+        tabs.forEachIndexed { i, tv ->
+            if (i == index) {
+                tv.setBackgroundResource(R.drawable.bg_tab_active)
+                tv.setTextColor(ContextCompat.getColor(this, R.color.text_on_mint))
+            } else {
+                tv.background = null
+                tv.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            }
+        }
+    }
+
+    private fun setupPacingChips() {
+        chipPacingFast.setOnClickListener { selectPreset(PacingPreset.FAST_14A) }
+        chipPacingBalanced.setOnClickListener { selectPreset(PacingPreset.BALANCED) }
+        chipPacingCinema.setOnClickListener { selectPreset(PacingPreset.CINEMA) }
+    }
+
+    private fun selectPreset(preset: PacingPreset) {
+        selectedPreset = preset
+        val mapping = listOf(
+            PacingPreset.FAST_14A to chipPacingFast,
+            PacingPreset.BALANCED to chipPacingBalanced,
+            PacingPreset.CINEMA to chipPacingCinema
+        )
+        for ((p, tv) in mapping) {
+            if (p == preset) {
+                tv.setBackgroundResource(R.drawable.bg_pill_mint)
+                tv.setTextColor(ContextCompat.getColor(this, R.color.text_on_mint))
+            } else {
+                tv.setBackgroundResource(R.drawable.bg_pill_surface)
+                tv.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            }
+        }
+    }
+
+    private fun setupActions() {
+        findViewById<View>(R.id.cardAudioPicker).setOnClickListener {
+            pickAudioLauncher.launch(arrayOf("audio/*", "video/*"))
+        }
+        findViewById<View>(R.id.btnPickAudio).setOnClickListener {
+            pickAudioLauncher.launch(arrayOf("audio/*", "video/*"))
+        }
+        findViewById<View>(R.id.btnLoadScriptFile).setOnClickListener {
+            pickScriptLauncher.launch(arrayOf("text/plain", "text/*"))
+        }
+        findViewById<View>(R.id.btnClearScript).setOnClickListener {
+            etScript13A.setText("")
+            updateStatus("13A script cleared.")
+        }
+
+        findViewById<MaterialButton>(R.id.btnGenerateSync).setOnClickListener {
+            runOfflineScriptSync()
+        }
+        findViewById<MaterialButton>(R.id.btnRunAutoFix).setOnClickListener {
+            runOfflineAutoFix()
+        }
+        findViewById<MaterialButton>(R.id.btnTranscribeApi).setOnClickListener {
+            runOptionalWhisperApi()
+        }
+
+        findViewById<MaterialButton>(R.id.btnCopySameformat).setOnClickListener {
+            copySameformatToClipboard()
+        }
+        findViewById<MaterialButton>(R.id.btnSaveTxt).setOnClickListener {
+            saveExportToDownloads(isSrt = false)
+        }
+        findViewById<MaterialButton>(R.id.btnSaveSrt).setOnClickListener {
+            saveExportToDownloads(isSrt = true)
+        }
+    }
+
+    private fun runAudioAnalysis(uri: Uri) {
+        progressBar.visibility = View.VISIBLE
+        progressBar.progress = 5
+        updateStatus("Offline 16kHz VAD Engine audio scan kar raha hai…")
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val analysis = AudioDecoderEngine.analyzeAudioOffline(
+                    context = this@MainActivity,
+                    uri = uri,
+                    trimOutroSilence = cbOutroGuard.isChecked
+                ) { pct ->
+                    runOnUiThread { progressBar.progress = pct }
+                }
+                withContext(Dispatchers.Main) {
+                    currentAnalysis = analysis
+                    progressBar.visibility = View.GONE
+                    tvAudioName.text = analysis.fileName
+                    val durStr = ScriptAlignerEngine.formatSameformatTimestamp(analysis.durationMs)
+                        .removeSurrounding("(", ")")
+                    val outroSec = analysis.trimmedOutroMs / 1000.0
+                    tvAudioMeta.text = String.format(
+                        Locale.US,
+                        "Duration %s • %d speech regions • Outro trimmed %.1fs",
+                        durStr,
+                        analysis.speechSegments.size,
+                        outroSec
+                    )
+                    waveformView.visibility = View.VISIBLE
+                    waveformView.setAnalysis(analysis)
+                    updateStatus("Audio ready ($durStr) • Ab Generate 14A Timestamps dabayein!")
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    progressBar.visibility = View.GONE
+                    updateStatus("Audio decode error: ${e.message}")
+                    toast("Audio load nahi ho paya: ${e.message}")
+                }
+            }
+        }
+    }
+
+    private fun runOfflineScriptSync() {
+        val analysis = currentAnalysis
+        if (analysis == null) {
+            toast("Pehle upar se Audio file select karein!")
+            return
+        }
+        val script = etScript13A.text.toString().trim()
+        if (script.isEmpty()) {
+            toast("Pehle apni 13A Hindi script paste ya load karein!")
+            return
+        }
+
+        progressBar.visibility = View.VISIBLE
+        progressBar.progress = 35
+        updateStatus("13A Script ko audio waveform ke 3s–6s beats par lock kar raha hai…")
+
+        lifecycleScope.launch(Dispatchers.Default) {
+            val beats = ScriptAlignerEngine.alignScriptToAudio(script, analysis, selectedPreset)
+            withContext(Dispatchers.Main) {
+                progressBar.visibility = View.GONE
+                currentBeats = beats.toMutableList()
+                beatAdapter.submitList(currentBeats)
+                val avgSec = if (beats.isNotEmpty()) beats.map { it.durationSec }.average() else 0.0
+                tvExportSummary.text = String.format(
+                    Locale.US,
+                    "%d Beats Ready for 14A • Avg %.1fs • 100%% 13A Spelling Locked",
+                    beats.size,
+                    avgSec
+                )
+                updateStatus("Done! ${beats.size} exact beats ready • Kisi bhi beat par ▶ Play tap karein.")
+                switchTab(2)
+            }
+        }
+    }
+
+    private fun runOfflineAutoFix() {
+        val raw = etRawTranscript.text.toString().trim()
+        if (raw.isEmpty()) {
+            toast("Pehle raw Whisper transcript paste karein!")
+            return
+        }
+        val ref13A = etScript13A.text.toString().trim()
+        progressBar.visibility = View.VISIBLE
+        progressBar.progress = 40
+        updateStatus("Offline Devanagari Auto-Fix + Outro Guard chal raha hai…")
+
+        lifecycleScope.launch(Dispatchers.Default) {
+            val report = HindiAutoFixEngine.fixAndReslice(
+                rawTranscript = raw,
+                referenceScript13A = ref13A,
+                preset = selectedPreset,
+                enableOutroGuard = cbOutroGuard.isChecked
+            )
+            withContext(Dispatchers.Main) {
+                progressBar.visibility = View.GONE
+                currentBeats = report.beats.toMutableList()
+                beatAdapter.submitList(currentBeats)
+                tvExportSummary.text =
+                    "${report.beats.size} Beats • ${report.fixedWordCount} Hindi Words Fixed • ${report.droppedHallucinations} Outros Dropped"
+                updateStatus("Auto-Fix complete! ${report.fixedWordCount} words corrected, ${report.reslicedCount} long blocks split.")
+                switchTab(2)
+            }
+        }
+    }
+
+    private fun runOptionalWhisperApi() {
+        val uri = selectedAudioUri
+        if (uri == null) {
+            toast("Pehle Sync 13A tab me Audio file select karein!")
+            return
+        }
+        val apiKey = etOptionalApiKey.text.toString().trim()
+        if (apiKey.isEmpty()) {
+            toast("Optional Whisper API key daalein (ya 100% Offline Sync 13A use karein).")
+            return
+        }
+        prefs.edit().putString("whisper_api_key", apiKey).apply()
+
+        progressBar.visibility = View.VISIBLE
+        progressBar.progress = 10
+        updateStatus("11–17s Hindi-safe chunks bana kar Whisper transcribe kar raha hai…")
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            val chunkDir = File(cacheDir, "ts_chunks").apply {
+                deleteRecursively()
+                mkdirs()
+            }
+            try {
+                val chunks = AudioDecoderEngine.exportHindiSafeWavChunks(this@MainActivity, uri, chunkDir)
+                val allBeats = mutableListOf<BeatItem>()
+                for ((idx, pair) in chunks.withIndex()) {
+                    val (wavFile, offsetMs) = pair
+                    val pct = 20 + ((idx + 1) * 70 / chunks.size.coerceAtLeast(1))
+                    withContext(Dispatchers.Main) {
+                        progressBar.progress = pct
+                        updateStatus("Chunk ${idx + 1}/${chunks.size} transcribe ho raha hai…")
+                    }
+                    allBeats.addAll(WhisperApiClient.transcribeChunk(wavFile, offsetMs, apiKey))
+                }
+                val rawCombined = ScriptAlignerEngine.exportSameformatTxt(allBeats)
+                val ref13A = etScript13A.text.toString().trim()
+                val report = HindiAutoFixEngine.fixAndReslice(
+                    rawTranscript = rawCombined,
+                    referenceScript13A = ref13A,
+                    preset = selectedPreset,
+                    enableOutroGuard = cbOutroGuard.isChecked
+                )
+                withContext(Dispatchers.Main) {
+                    progressBar.visibility = View.GONE
+                    etRawTranscript.setText(rawCombined)
+                    currentBeats = report.beats.toMutableList()
+                    beatAdapter.submitList(currentBeats)
+                    tvExportSummary.text =
+                        "${report.beats.size} Whisper Beats • ${report.fixedWordCount} Hindi Fixes • ${report.droppedHallucinations} Outros Dropped"
+                    updateStatus("Whisper + 13A Auto-Fix complete (${report.beats.size} beats)!")
+                    switchTab(2)
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    progressBar.visibility = View.GONE
+                    updateStatus("Whisper Error: ${e.message}")
+                    toast("Error: ${e.message}")
+                }
+            } finally {
+                chunkDir.deleteRecursively()
+            }
+        }
+    }
+
+    private fun playBeatPreview(beat: BeatItem) {
+        val uri = selectedAudioUri
+        if (uri == null) {
+            toast("Audio preview ke liye Sync 13A tab me audio load karein.")
+            return
+        }
+        stopPlayback()
+        try {
+            val mp = MediaPlayer().apply {
+                setDataSource(this@MainActivity, uri)
+                prepare()
+                seekTo(beat.startMs.toInt())
+                start()
+            }
+            mediaPlayer = mp
+            val dur = (currentAnalysis?.durationMs ?: mp.duration.toLong()).coerceAtLeast(1L)
+            waveformView.setPlayhead(beat.startMs.toFloat() / dur.toFloat())
+            updateStatus("Playing #${beat.index} ${ScriptAlignerEngine.formatSameformatTimestamp(beat.startMs)}…")
+
+            val playMs = (beat.endMs - beat.startMs).coerceIn(800L, 12_500L)
+            playbackStopJob = lifecycleScope.launch {
+                delay(playMs)
+                stopPlayback()
+            }
+        } catch (e: Exception) {
+            toast("Audio preview error: ${e.message}")
+        }
+    }
+
+    private fun stopPlayback() {
+        playbackStopJob?.cancel()
+        playbackStopJob = null
+        try {
+            mediaPlayer?.stop()
+            mediaPlayer?.release()
+        } catch (_: Exception) {
+        }
+        mediaPlayer = null
+    }
+
+    private fun showEditBeatDialog(beat: BeatItem) {
+        val input = EditText(this).apply {
+            setText(beat.text)
+            setPadding(36, 24, 36, 24)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Edit Beat #${beat.index} ${ScriptAlignerEngine.formatSameformatTimestamp(beat.startMs)}")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val updated = input.text.toString().trim()
+                if (updated.isNotEmpty()) {
+                    beat.text = updated
+                    beatAdapter.notifyDataSetChanged()
+                    updateStatus("Beat #${beat.index} updated.")
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun copySameformatToClipboard() {
+        if (currentBeats.isEmpty()) {
+            toast("Pehle timestamps generate karein!")
+            return
+        }
+        val text = ScriptAlignerEngine.exportSameformatTxt(currentBeats)
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("TurboScribe 14A Sameformat", text))
+        toast("14A Sameformat TXT copied! Seedha 14A me paste karein.")
+        updateStatus("Copied ${currentBeats.size} beats to clipboard for 14A.")
+    }
+
+    private fun saveExportToDownloads(isSrt: Boolean) {
+        if (currentBeats.isEmpty()) {
+            toast("Pehle timestamps generate karein!")
+            return
+        }
+        val baseName = (currentAnalysis?.fileName ?: "turboscribe_14a")
+            .substringBeforeLast('.')
+            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+        val ext = if (isSrt) "srt" else "txt"
+        val fileName = "${baseName}_14A_v5.$ext"
+        val content = if (isSrt) {
+            ScriptAlignerEngine.exportSrt(currentBeats)
+        } else {
+            ScriptAlignerEngine.exportSameformatTxt(currentBeats)
+        }
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TurboScribePro")
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("MediaStore URI null")
+                contentResolver.openOutputStream(uri)?.use { os ->
+                    os.write(content.toByteArray(Charsets.UTF_8))
+                }
+            } else {
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "TurboScribePro")
+                dir.mkdirs()
+                FileOutputStream(File(dir, fileName)).use { fos ->
+                    fos.write(content.toByteArray(Charsets.UTF_8))
+                }
+            }
+            toast("Saved: Downloads/TurboScribePro/$fileName")
+            updateStatus("Saved to Downloads/TurboScribePro/$fileName")
+        } catch (e: Exception) {
+            toast("Save failed: ${e.message}")
+        }
+    }
+
+    private fun loadTextFromUri(uri: Uri) {
+        try {
+            contentResolver.openInputStream(uri)?.use { stream ->
+                val text = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+                etScript13A.setText(text)
+                updateStatus("13A script file loaded (${text.length} chars).")
+            }
+        } catch (e: Exception) {
+            toast("Script file read error: ${e.message}")
+        }
+    }
+
+    private fun updateStatus(msg: String) {
+        tvStatusBanner.text = msg
+    }
+
+    private fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onDestroy() {
+        stopPlayback()
+        super.onDestroy()
+    }
+}

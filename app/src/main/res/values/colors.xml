@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fresh Arctic Frost & Midnight Indigo Studio Palette -->
+    <color name="bg_canvas">#0B1120</color>
+    <color name="bg_card">#131C31</color>
+    <color name="bg_card_elevated">#1A2540</color>
+    <color name="stroke_subtle">#233252</color>
+    <color name="stroke_accent">#06D6A0</color>
+
+    <color name="accent_mint">#06D6A0</color>
+    <color name="accent_mint_dark">#049F76</color>
+    <color name="accent_cyan">#38BDF8</color>
+    <color name="accent_indigo">#818CF8</color>
+    <color name="accent_coral">#FB7185</color>
+    <color name="accent_amber">#FBBF24</color>
+
+    <color name="text_primary">#F8FAFC</color>
+    <color name="text_secondary">#94A3B8</color>
+    <color name="text_muted">#64748B</color>
+    <color name="text_on_mint">#04211A</color>
+
+    <color name="pill_mint_bg">#163B37</color>
+    <color name="pill_cyan_bg">#123047</color>
+    <color name="pill_coral_bg">#3E1A2A</color>
+</resources>

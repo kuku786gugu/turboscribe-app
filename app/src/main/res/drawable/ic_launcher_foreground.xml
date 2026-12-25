@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Left & Center Audio Waveform Bars (Sky Cyan & Indigo) -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M26,46 C26,43.8 27.8,42 30,42 C32.2,42 34,43.8 34,46 L34,62 C34,64.2 32.2,66 30,66 C27.8,66 26,64.2 26,62 Z" />
+    <path
+        android:fillColor="#818CF8"
+        android:pathData="M37,35 C37,32.8 38.8,31 41,31 C43.2,31 45,32.8 45,35 L45,73 C45,75.2 43.2,77 41,77 C38.8,77 37,75.2 37,73 Z" />
+
+    <!-- Center-Right Turbo Lightning Bolt (Electric Mint) -->
+    <path
+        android:fillColor="#06D6A0"
+        android:pathData="M58,25 L46,54 L56,54 L51,83 L71,48 L60,48 Z" />
+
+    <!-- Right Stylized Scribe Quill / Pen Nib + Sound Arc (Crisp Ice White) -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M74,36 C79,40 82,47 82,54 C82,63 76,71 68,75 L71,65 C75,62 77,58 77,54 C77,49 75,45 72,42 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M75,72 L83,72 L79,80 Z" />
+</vector>
