@@ -11,11 +11,6 @@ import java.net.URL
 
 object WhisperApiClient {
 
-    /**
-     * Optional Audio-Only Whisper transcription using 11-17s Hindi-safe WAV chunks.
-     * Supports Groq (gsk_...) and OpenAI (sk-...) compatible endpoints.
-     * Filters out high no_speech_prob / compression_ratio / outro hallucinations.
-     */
     fun transcribeChunk(wavFile: File, offsetMs: Long, apiKey: String): List<BeatItem> {
         val isGroq = apiKey.trim().startsWith("gsk_")
         val endpoint = if (isGroq) {
@@ -78,12 +73,28 @@ object WhisperApiClient {
                 }
                 val sMs = offsetMs + (seg.optDouble("start", 0.0) * 1000.0).toLong()
                 val eMs = offsetMs + (seg.optDouble("end", 3.0) * 1000.0).toLong()
-                outBeats.add(BeatItem(outBeats.size + 1, sMs, maxOf(sMs + 500L, eMs), text))
+                outBeats.add(
+                    BeatItem(
+                        index = outBeats.size + 1,
+                        startMs = sMs,
+                        endMs = maxOf(sMs + 500L, eMs),
+                        text = text,
+                        emotionTag = ScriptAlignerEngine.classifyEmotionTag(text)
+                    )
+                )
             }
         } else {
             val fullText = root.optString("text", "").trim()
             if (fullText.isNotEmpty() && !HindiAutoFixEngine.isOutroHallucination(fullText)) {
-                outBeats.add(BeatItem(1, offsetMs, offsetMs + 5000L, fullText))
+                outBeats.add(
+                    BeatItem(
+                        index = 1,
+                        startMs = offsetMs,
+                        endMs = offsetMs + 5000L,
+                        text = fullText,
+                        emotionTag = ScriptAlignerEngine.classifyEmotionTag(fullText)
+                    )
+                )
             }
         }
         return outBeats

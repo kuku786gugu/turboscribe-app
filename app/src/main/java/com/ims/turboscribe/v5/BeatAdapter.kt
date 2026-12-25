@@ -38,6 +38,7 @@ class BeatAdapter(
         private val tvIndex: TextView = view.findViewById(R.id.tvBeatIndex)
         private val tvTimestamp: TextView = view.findViewById(R.id.tvBeatTimestamp)
         private val tvDuration: TextView = view.findViewById(R.id.tvBeatDuration)
+        private val tvEmotion: TextView = view.findViewById(R.id.tvBeatEmotion)
         private val btnPlay: TextView = view.findViewById(R.id.btnPlayBeat)
         private val tvText: TextView = view.findViewById(R.id.tvBeatText)
 
@@ -56,6 +57,7 @@ class BeatAdapter(
             }
             tvDuration.setTextColor(ContextCompat.getColor(itemView.context, durColor))
 
+            tvEmotion.text = item.emotionTag
             tvText.text = item.text
             btnPlay.setOnClickListener { onPlayClick(item) }
             tvText.setOnClickListener { onEditClick(item) }

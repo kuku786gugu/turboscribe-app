@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Fresh Arctic Frost & Midnight Indigo Studio Palette -->
+    <!-- Arctic Frost & Midnight Indigo Studio Palette -->
     <color name="bg_canvas">#0B1120</color>
     <color name="bg_card">#131C31</color>
     <color name="bg_card_elevated">#1A2540</color>
@@ -22,4 +22,5 @@
     <color name="pill_mint_bg">#163B37</color>
     <color name="pill_cyan_bg">#123047</color>
     <color name="pill_coral_bg">#3E1A2A</color>
+    <color name="pill_indigo_bg">#1E1F47</color>
 </resources>

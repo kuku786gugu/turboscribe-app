@@ -20,6 +20,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -52,9 +55,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvAudioMeta: TextView
     private lateinit var waveformView: WaveformView
 
-    private lateinit var chipPacingFast: TextView
-    private lateinit var chipPacingBalanced: TextView
-    private lateinit var chipPacingCinema: TextView
+    private lateinit var chipModeEmotion: TextView
+    private lateinit var chipModeSentence: TextView
+    private lateinit var chipModeMicro: TextView
     private lateinit var cbOutroGuard: CheckBox
 
     private lateinit var etScript13A: EditText
@@ -68,7 +71,7 @@ class MainActivity : AppCompatActivity() {
     private var selectedAudioUri: Uri? = null
     private var currentAnalysis: AudioAnalysis? = null
     private var currentBeats: MutableList<BeatItem> = mutableListOf()
-    private var selectedPreset: PacingPreset = PacingPreset.FAST_14A
+    private var selectedMode: SplitMode = SplitMode.EMOTION_FIRST
 
     private var mediaPlayer: MediaPlayer? = null
     private var playbackStopJob: Job? = null
@@ -88,14 +91,34 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
+        applySystemBarInsets()
 
         bindViews()
         setupTabs()
-        setupPacingChips()
+        setupModeChips()
         setupActions()
 
         etOptionalApiKey.setText(prefs.getString("whisper_api_key", "") ?: "")
+    }
+
+    private fun applySystemBarInsets() {
+        val root = findViewById<View>(R.id.rootContainer)
+        val baseLeft = root.paddingLeft
+        val baseTop = root.paddingTop
+        val baseRight = root.paddingRight
+        val baseBottom = root.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(
+                baseLeft + bars.left,
+                baseTop + bars.top,
+                baseRight + bars.right,
+                baseBottom + bars.bottom
+            )
+            insets
+        }
     }
 
     private fun bindViews() {
@@ -112,9 +135,9 @@ class MainActivity : AppCompatActivity() {
         tvAudioMeta = findViewById(R.id.tvAudioMeta)
         waveformView = findViewById(R.id.waveformView)
 
-        chipPacingFast = findViewById(R.id.chipPacingFast)
-        chipPacingBalanced = findViewById(R.id.chipPacingBalanced)
-        chipPacingCinema = findViewById(R.id.chipPacingCinema)
+        chipModeEmotion = findViewById(R.id.chipModeEmotion)
+        chipModeSentence = findViewById(R.id.chipModeSentence)
+        chipModeMicro = findViewById(R.id.chipModeMicro)
         cbOutroGuard = findViewById(R.id.cbOutroGuard)
 
         etScript13A = findViewById(R.id.etScript13A)
@@ -154,21 +177,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupPacingChips() {
-        chipPacingFast.setOnClickListener { selectPreset(PacingPreset.FAST_14A) }
-        chipPacingBalanced.setOnClickListener { selectPreset(PacingPreset.BALANCED) }
-        chipPacingCinema.setOnClickListener { selectPreset(PacingPreset.CINEMA) }
+    private fun setupModeChips() {
+        chipModeEmotion.setOnClickListener { selectMode(SplitMode.EMOTION_FIRST) }
+        chipModeSentence.setOnClickListener { selectMode(SplitMode.SENTENCE_ONLY) }
+        chipModeMicro.setOnClickListener { selectMode(SplitMode.DEEP_MICRO) }
     }
 
-    private fun selectPreset(preset: PacingPreset) {
-        selectedPreset = preset
+    private fun selectMode(mode: SplitMode) {
+        selectedMode = mode
         val mapping = listOf(
-            PacingPreset.FAST_14A to chipPacingFast,
-            PacingPreset.BALANCED to chipPacingBalanced,
-            PacingPreset.CINEMA to chipPacingCinema
+            SplitMode.EMOTION_FIRST to chipModeEmotion,
+            SplitMode.SENTENCE_ONLY to chipModeSentence,
+            SplitMode.DEEP_MICRO to chipModeMicro
         )
-        for ((p, tv) in mapping) {
-            if (p == preset) {
+        for ((m, tv) in mapping) {
+            if (m == mode) {
                 tv.setBackgroundResource(R.drawable.bg_pill_mint)
                 tv.setTextColor(ContextCompat.getColor(this, R.color.text_on_mint))
             } else {
@@ -244,7 +267,7 @@ class MainActivity : AppCompatActivity() {
                     )
                     waveformView.visibility = View.VISIBLE
                     waveformView.setAnalysis(analysis)
-                    updateStatus("Audio ready ($durStr) • Ab Generate 14A Timestamps dabayein!")
+                    updateStatus("Audio ready ($durStr) • Ab Analyze Emotion & Sync 14A dabayein!")
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -270,10 +293,10 @@ class MainActivity : AppCompatActivity() {
 
         progressBar.visibility = View.VISIBLE
         progressBar.progress = 35
-        updateStatus("13A Script ko audio waveform ke 3s–6s beats par lock kar raha hai…")
+        updateStatus("Dialogue ke emotions aur actions analyze karke timestamps lock kar raha hai…")
 
         lifecycleScope.launch(Dispatchers.Default) {
-            val beats = ScriptAlignerEngine.alignScriptToAudio(script, analysis, selectedPreset)
+            val beats = ScriptAlignerEngine.alignScriptToAudio(script, analysis, selectedMode)
             withContext(Dispatchers.Main) {
                 progressBar.visibility = View.GONE
                 currentBeats = beats.toMutableList()
@@ -281,11 +304,12 @@ class MainActivity : AppCompatActivity() {
                 val avgSec = if (beats.isNotEmpty()) beats.map { it.durationSec }.average() else 0.0
                 tvExportSummary.text = String.format(
                     Locale.US,
-                    "%d Beats Ready for 14A • Avg %.1fs • 100%% 13A Spelling Locked",
+                    "%d Emotion Beats (%s) • Avg %.1fs • 100%% 13A Locked",
                     beats.size,
+                    selectedMode.label,
                     avgSec
                 )
-                updateStatus("Done! ${beats.size} exact beats ready • Kisi bhi beat par ▶ Play tap karein.")
+                updateStatus("Done! ${beats.size} emotion-synced beats ready • ▶ Play tap karke check karein.")
                 switchTab(2)
             }
         }
@@ -300,13 +324,13 @@ class MainActivity : AppCompatActivity() {
         val ref13A = etScript13A.text.toString().trim()
         progressBar.visibility = View.VISIBLE
         progressBar.progress = 40
-        updateStatus("Offline Devanagari Auto-Fix + Outro Guard chal raha hai…")
+        updateStatus("Offline Devanagari Auto-Fix + Emotion Split chal raha hai…")
 
         lifecycleScope.launch(Dispatchers.Default) {
             val report = HindiAutoFixEngine.fixAndReslice(
                 rawTranscript = raw,
                 referenceScript13A = ref13A,
-                preset = selectedPreset,
+                mode = selectedMode,
                 enableOutroGuard = cbOutroGuard.isChecked
             )
             withContext(Dispatchers.Main) {
@@ -314,8 +338,8 @@ class MainActivity : AppCompatActivity() {
                 currentBeats = report.beats.toMutableList()
                 beatAdapter.submitList(currentBeats)
                 tvExportSummary.text =
-                    "${report.beats.size} Beats • ${report.fixedWordCount} Hindi Words Fixed • ${report.droppedHallucinations} Outros Dropped"
-                updateStatus("Auto-Fix complete! ${report.fixedWordCount} words corrected, ${report.reslicedCount} long blocks split.")
+                    "${report.beats.size} Beats • ${report.fixedWordCount} Hindi Fixes • +${report.emotionSplitsAdded} Emotion Splits"
+                updateStatus("Auto-Fix complete! ${report.fixedWordCount} words fixed, ${report.droppedHallucinations} outros dropped.")
                 switchTab(2)
             }
         }
@@ -360,7 +384,7 @@ class MainActivity : AppCompatActivity() {
                 val report = HindiAutoFixEngine.fixAndReslice(
                     rawTranscript = rawCombined,
                     referenceScript13A = ref13A,
-                    preset = selectedPreset,
+                    mode = selectedMode,
                     enableOutroGuard = cbOutroGuard.isChecked
                 )
                 withContext(Dispatchers.Main) {
@@ -369,8 +393,8 @@ class MainActivity : AppCompatActivity() {
                     currentBeats = report.beats.toMutableList()
                     beatAdapter.submitList(currentBeats)
                     tvExportSummary.text =
-                        "${report.beats.size} Whisper Beats • ${report.fixedWordCount} Hindi Fixes • ${report.droppedHallucinations} Outros Dropped"
-                    updateStatus("Whisper + 13A Auto-Fix complete (${report.beats.size} beats)!")
+                        "${report.beats.size} Whisper Beats • ${report.fixedWordCount} Hindi Fixes • +${report.emotionSplitsAdded} Emotion Splits"
+                    updateStatus("Whisper + Emotion Split complete (${report.beats.size} beats)!")
                     switchTab(2)
                 }
             } catch (e: Exception) {
@@ -402,7 +426,7 @@ class MainActivity : AppCompatActivity() {
             mediaPlayer = mp
             val dur = (currentAnalysis?.durationMs ?: mp.duration.toLong()).coerceAtLeast(1L)
             waveformView.setPlayhead(beat.startMs.toFloat() / dur.toFloat())
-            updateStatus("Playing #${beat.index} ${ScriptAlignerEngine.formatSameformatTimestamp(beat.startMs)}…")
+            updateStatus("Playing #${beat.index} ${ScriptAlignerEngine.formatSameformatTimestamp(beat.startMs)} (${beat.emotionTag})…")
 
             val playMs = (beat.endMs - beat.startMs).coerceIn(800L, 12_500L)
             playbackStopJob = lifecycleScope.launch {
@@ -466,7 +490,7 @@ class MainActivity : AppCompatActivity() {
             .substringBeforeLast('.')
             .replace(Regex("[^a-zA-Z0-9_-]"), "_")
         val ext = if (isSrt) "srt" else "txt"
-        val fileName = "${baseName}_14A_v5.$ext"
+        val fileName = "${baseName}_14A_v51.$ext"
         val content = if (isSrt) {
             ScriptAlignerEngine.exportSrt(currentBeats)
         } else {

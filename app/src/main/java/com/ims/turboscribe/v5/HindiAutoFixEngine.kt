@@ -1,5 +1,6 @@
 package com.ims.turboscribe.v5
 
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
@@ -20,15 +21,10 @@ object HindiAutoFixEngine {
         "amara.org"
     )
 
-    /**
-     * Parses a raw (0:00) Sameformat or .SRT transcript, strips Whisper outro hallucinations
-     * and duplicates, fixes Hindi spelling against the 13A reference script using Devanagari
-     * phonetic fuzzy matching, and re-slices any block longer than the pacing ceiling.
-     */
     fun fixAndReslice(
         rawTranscript: String,
         referenceScript13A: String,
-        preset: PacingPreset,
+        mode: SplitMode,
         enableOutroGuard: Boolean
     ): FixReport {
         val parsed = parseTranscript(rawTranscript)
@@ -36,7 +32,7 @@ object HindiAutoFixEngine {
             return FixReport(emptyList(), 0, 0, 0)
         }
 
-        // 1. Strip outro hallucinations & exact consecutive duplicates
+        // 1. Drop outro hallucinations & consecutive duplicates
         val filtered = mutableListOf<BeatItem>()
         var dropped = 0
         for (b in parsed) {
@@ -51,7 +47,7 @@ object HindiAutoFixEngine {
             }
         }
 
-        // 2. Build 13A reference dictionary & bigrams for phonetic auto-correction
+        // 2. Fix Hindi spelling against 13A reference script
         val refWords = extractRefTokens(referenceScript13A)
         val refNormalized = refWords.map { it to normalizeDevanagariPhonetic(it) }
         val refBigrams = mutableListOf<Pair<String, String>>()
@@ -71,47 +67,76 @@ object HindiAutoFixEngine {
             }
         }
 
-        // 3. Re-slice any beat exceeding maxCeilingSec (or > 2x ideal) into 3s-6s beats
-        val resliced = mutableListOf<BeatItem>()
-        var reslicedCount = 0
-        val maxMs = (preset.maxCeilingSec * 1000.0).toLong()
-        val splitTriggerMs = max(maxMs, (preset.targetIdealSec * 2000.0).toLong()).coerceAtMost(12_000L)
+        // 3. Apply Dialogue-First Emotion & Action splitting inside each timestamp block
+        val outBeats = mutableListOf<BeatItem>()
+        var splitsAdded = 0
         var idx = 1
+        val maxMs = (mode.maxCeilingSec * 1000.0).toLong()
 
         for (b in corrected) {
-            val dur = (b.endMs - b.startMs).coerceAtLeast(1000L)
-            val words = b.text.split(Regex("\\s+")).filter { it.isNotEmpty() }
-            if (dur > splitTriggerMs && words.size >= 6) {
-                val parts = max(2, kotlin.math.ceil(dur.toDouble() / (preset.targetIdealSec * 1000.0)).toInt())
-                val wordsPerPart = max(1, (words.size + parts - 1) / parts)
-                val partDur = dur / parts
-                reslicedCount++
+            val subClauses = ScriptAlignerEngine.splitByEmotionAndAction(b.text, mode)
+            val totalDur = (b.endMs - b.startMs).coerceAtLeast(600L)
+
+            if (subClauses.size > 1) {
+                splitsAdded += (subClauses.size - 1)
+                val weights = subClauses.map { ScriptAlignerEngine.spokenWeight(it).toDouble() }
+                val totalW = weights.sum().coerceAtLeast(1.0)
+                var offsetMs = 0.0
+                for (i in subClauses.indices) {
+                    val sMs = b.startMs + offsetMs.toLong()
+                    offsetMs += (weights[i] / totalW) * totalDur
+                    val eMs = if (i == subClauses.lastIndex) b.endMs else (b.startMs + offsetMs.toLong()).coerceAtLeast(sMs + 300L)
+                    outBeats.add(
+                        BeatItem(
+                            index = idx++,
+                            startMs = sMs,
+                            endMs = eMs,
+                            text = subClauses[i],
+                            emotionTag = ScriptAlignerEngine.classifyEmotionTag(subClauses[i]),
+                            wasSpellingFixed = b.wasSpellingFixed
+                        )
+                    )
+                }
+            } else if (totalDur > maxMs) {
+                // 12s Hard Ceiling Backup
+                val words = b.text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                val parts = max(2, ceil(totalDur.toDouble() / maxMs).toInt())
+                val wpp = max(1, (words.size + parts - 1) / parts)
+                val pDur = totalDur / parts
+                splitsAdded += (parts - 1)
                 for (p in 0 until parts) {
-                    val ws = p * wordsPerPart
+                    val ws = p * wpp
                     if (ws >= words.size) break
-                    val we = min(words.size, ws + wordsPerPart)
-                    val pStart = b.startMs + p * partDur
-                    val pEnd = if (p == parts - 1) b.endMs else b.startMs + (p + 1) * partDur
-                    resliced.add(
+                    val we = min(words.size, ws + wpp)
+                    val slice = words.subList(ws, we).joinToString(" ")
+                    val pStart = b.startMs + p * pDur
+                    val pEnd = if (p == parts - 1) b.endMs else b.startMs + (p + 1) * pDur
+                    outBeats.add(
                         BeatItem(
                             index = idx++,
                             startMs = pStart,
                             endMs = pEnd,
-                            text = words.subList(ws, we).joinToString(" "),
+                            text = slice,
+                            emotionTag = ScriptAlignerEngine.classifyEmotionTag(slice),
                             wasSpellingFixed = b.wasSpellingFixed
                         )
                     )
                 }
             } else {
-                resliced.add(b.copy(index = idx++))
+                outBeats.add(
+                    b.copy(
+                        index = idx++,
+                        emotionTag = ScriptAlignerEngine.classifyEmotionTag(b.text)
+                    )
+                )
             }
         }
 
         return FixReport(
-            beats = resliced,
+            beats = outBeats,
             fixedWordCount = fixedWords,
             droppedHallucinations = dropped,
-            reslicedCount = reslicedCount
+            emotionSplitsAdded = splitsAdded
         )
     }
 
@@ -124,7 +149,6 @@ object HindiAutoFixEngine {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return emptyList()
 
-        // Check if SRT format
         val srtRegex = Regex("(\\d{2}):(\\d{2}):(\\d{2})[,.](\\d{3})\\s*-->\\s*(\\d{2}):(\\d{2}):(\\d{2})[,.](\\d{3})")
         if (srtRegex.containsMatchIn(trimmed)) {
             val blocks = trimmed.split(Regex("\\r?\\n\\s*\\r?\\n"))
@@ -146,11 +170,9 @@ object HindiAutoFixEngine {
             if (out.isNotEmpty()) return out
         }
 
-        // Otherwise parse inline (0:00) Sameformat
         val inlineRegex = Regex("\\((\\d{1,3}):(\\d{2})\\)")
         val matches = inlineRegex.findAll(trimmed).toList()
         if (matches.isEmpty()) {
-            // Plain text fallback: assign 5s default beat
             return listOf(BeatItem(1, 0L, 5000L, trimmed))
         }
 
@@ -200,7 +222,6 @@ object HindiAutoFixEngine {
         var i = 0
 
         while (i < tokens.size) {
-            // Try 2-word merge match first (e.g. "महा प्रलायट" -> "महाप्रलय" or "काल समराट" -> "काल-सम्राट")
             if (i + 1 < tokens.size) {
                 val rawPair = "${tokens[i]} ${tokens[i + 1]}"
                 val strippedPair = stripOuterPunct(rawPair)
@@ -223,7 +244,6 @@ object HindiAutoFixEngine {
                 }
             }
 
-            // Single-word phonetic fuzzy match
             val stripped = stripOuterPunct(tokens[i])
             val norm = normalizeDevanagariPhonetic(stripped.core)
             if (norm.length >= 3) {
@@ -278,17 +298,11 @@ object HindiAutoFixEngine {
         return bestWord
     }
 
-    /**
-     * Folds common Hindi Whisper phonetic confusions:
-     * long/short matras (ि/ी, उ/ऊ), sh/s (श/ष/स), b/v (ब/व), ph/f (फ/भ),
-     * anusvara/candrabindu, halant, hyphens, spaces.
-     */
     fun normalizeDevanagariPhonetic(input: String): String {
         val sb = StringBuilder(input.length)
         for (ch in input.lowercase()) {
             when (ch) {
                 ' ', '-', '_', '–', '—', '।', '.', ',', '?', '!', '\u094D', '\u093C' -> {
-                    // drop separators, halant, nukta
                 }
                 'ी', 'इ', 'ई' -> sb.append('ि')
                 'ू', 'उ', 'ऊ' -> sb.append('ु')

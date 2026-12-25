@@ -22,25 +22,24 @@ data class BeatItem(
     val startMs: Long,
     val endMs: Long,
     var text: String,
+    val emotionTag: String = "Action",
     val wasSpellingFixed: Boolean = false
 ) {
     val durationSec: Double get() = (endMs - startMs).coerceAtLeast(100L) / 1000.0
 }
 
-enum class PacingPreset(
+enum class SplitMode(
     val label: String,
-    val targetMinSec: Double,
-    val targetIdealSec: Double,
     val maxCeilingSec: Double
 ) {
-    FAST_14A("3–6s (14A)", 2.8, 4.8, 12.0),
-    BALANCED("4–8s", 3.8, 6.2, 12.0),
-    CINEMA("6–12s", 5.5, 8.5, 12.0)
+    EMOTION_FIRST("Emotion-First", 12.0),
+    SENTENCE_ONLY("1-Sentence", 12.0),
+    DEEP_MICRO("Deep Micro", 12.0)
 }
 
 data class FixReport(
     val beats: List<BeatItem>,
     val fixedWordCount: Int,
     val droppedHallucinations: Int,
-    val reslicedCount: Int
+    val emotionSplitsAdded: Int
 )

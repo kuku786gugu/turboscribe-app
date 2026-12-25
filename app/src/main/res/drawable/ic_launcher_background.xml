@@ -19,7 +19,6 @@
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Subtle concentric studio ring -->
     <path
         android:pathData="M54,14 A40,40 0 1,1 53.99,14 Z"
         android:strokeWidth="1.2"

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_canvas"
@@ -71,7 +72,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="13A Script-Lock • 3s–6s Audio Beats • 14A Ready"
+                android:text="Dialogue-First Emotion Sync • Max 12s • 14A Ready"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -242,7 +243,7 @@
                     android:visibility="gone" />
             </LinearLayout>
 
-            <!-- Beat Pacing & Guard Controls Card -->
+            <!-- Dialogue-First Emotion & Action Mode Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -254,10 +255,18 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="14A Beat Pacing Preset (Max 12s Ceiling)"
+                    android:text="14A Dialogue-First Split Law (Emotion &amp; Action)"
                     android:textColor="@color/text_primary"
                     android:textSize="13sp"
                     android:textStyle="bold"
+                    android:layout_marginBottom="4dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Time se nahi, dialogue ke emotion/action badalne par split hoga (1 action = 1 timestamp, max 12s backup)."
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp"
                     android:layout_marginBottom="10dp" />
 
                 <LinearLayout
@@ -267,61 +276,53 @@
                     android:layout_marginBottom="10dp">
 
                     <TextView
-                        android:id="@+id/chipPacingFast"
+                        android:id="@+id/chipModeEmotion"
                         android:layout_width="0dp"
                         android:layout_height="34dp"
-                        android:layout_weight="1"
+                        android:layout_weight="1.2"
                         android:background="@drawable/bg_pill_mint"
                         android:gravity="center"
-                        android:text="3–6s (14A)"
+                        android:text="Emotion-First"
                         android:textColor="@color/text_on_mint"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/chipPacingBalanced"
+                        android:id="@+id/chipModeSentence"
                         android:layout_width="0dp"
                         android:layout_height="34dp"
                         android:layout_weight="1"
-                        android:layout_marginStart="8dp"
+                        android:layout_marginStart="6dp"
                         android:background="@drawable/bg_pill_surface"
                         android:gravity="center"
-                        android:text="4–8s"
+                        android:text="1-Sentence"
                         android:textColor="@color/text_secondary"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/chipPacingCinema"
+                        android:id="@+id/chipModeMicro"
                         android:layout_width="0dp"
                         android:layout_height="34dp"
                         android:layout_weight="1"
-                        android:layout_marginStart="8dp"
+                        android:layout_marginStart="6dp"
                         android:background="@drawable/bg_pill_surface"
                         android:gravity="center"
-                        android:text="6–12s"
+                        android:text="Deep Micro"
                         android:textColor="@color/text_secondary"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <LinearLayout
+                <CheckBox
+                    android:id="@+id/cbOutroGuard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <CheckBox
-                        android:id="@+id/cbOutroGuard"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:checked="true"
-                        android:text="Outro Silence &amp; Hallucination Guard"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp"
-                        app:buttonTint="@color/accent_mint" />
-                </LinearLayout>
+                    android:checked="true"
+                    android:text="Outro Silence &amp; Hallucination Guard"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp"
+                    app:buttonTint="@color/accent_mint" />
             </LinearLayout>
 
             <!-- 13A Reference Script Card -->
@@ -393,7 +394,6 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <!-- Primary Action Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnGenerateSync"
                 android:layout_width="match_parent"
@@ -434,7 +434,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Offline Whisper Transcript Auto-Fixer"
+                    android:text="Offline Whisper Auto-Fixer + Emotion Split"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -444,7 +444,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:layout_marginBottom="10dp"
-                    android:text="Kisi bhi raw (0:00) ya .SRT transcript se fake outro lines hatata hai, 13A script se Hindi spelling 100% theek karta hai aur 3s–6s beats me todta hai."
+                    android:text="Raw (0:00) ya .SRT transcript se fake outro hatata hai, 13A script se Hindi spelling theek karta hai aur har emotion/action shift par alag timestamp deta hai."
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
@@ -462,7 +462,6 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <!-- Optional Audio-Only Whisper API Card (Collapsed / Optional) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -484,7 +483,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:layout_marginBottom="8dp"
-                    android:text="Offline mode ke liye iski zaroorat NAHI hai. Sirf tab bharein jab bina script ke raw audio transcribe karna ho (Groq / OpenAI Whisper key, phone me locally save hogi)."
+                    android:text="Offline mode ke liye zaroori NAHI hai. Sirf tab use karein jab bina script ke raw audio transcribe karna ho."
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
 
@@ -540,7 +539,6 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <!-- Metrics & Export Actions Bar -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -611,14 +609,13 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Beats RecyclerView (Tap any beat to preview audio sync!) -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvBeats"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:clipToPadding="false"
-            android:paddingBottom="12dp" />
+            android:paddingBottom="16dp" />
     </LinearLayout>
 
 </LinearLayout>

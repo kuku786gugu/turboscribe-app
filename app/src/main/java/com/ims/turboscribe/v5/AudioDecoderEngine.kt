@@ -11,7 +11,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -35,11 +34,6 @@ object AudioDecoderEngine {
         return name
     }
 
-    /**
-     * Decodes any Android-supported audio/video file locally via MediaExtractor + MediaCodec
-     * and computes adaptive RMS-energy speech segments (VAD) + waveform visualization bars.
-     * Works 100% offline on long 1-2 hour files without loading the full raw PCM into RAM.
-     */
     fun analyzeAudioOffline(
         context: Context,
         uri: Uri,
@@ -225,7 +219,6 @@ object AudioDecoderEngine {
 
         val rawActive = BooleanArray(frames.size) { frames[it] >= threshold }
 
-        // Bridge short intra-word pauses <= 350ms (7 frames)
         val maxGapFrames = 7
         var i = 0
         while (i < rawActive.size) {
@@ -255,7 +248,6 @@ object AudioDecoderEngine {
                 val startMs = (startIdx * FRAME_MS).coerceAtMost(totalDurationMs)
                 val endMs = (endIdx * FRAME_MS).coerceAtMost(totalDurationMs)
                 val avgE = energySum / (endIdx - startIdx).coerceAtLeast(1)
-                // Ignore micro clicks shorter than 180ms
                 if (endMs - startMs >= 180L) {
                     segments.add(SpeechSegment(startMs, endMs, avgE))
                 }
@@ -264,7 +256,6 @@ object AudioDecoderEngine {
             }
         }
 
-        // Outro Guard: drop very weak tail hum/music blips after a >= 2.0s pause at the end
         if (trimOutroSilence && segments.size > 1) {
             val medianEnergy = segments.map { it.avgEnergy }.sorted()[segments.size / 2]
             while (segments.size > 1) {
@@ -304,10 +295,6 @@ object AudioDecoderEngine {
         return result
     }
 
-    /**
-     * Exports 11-17s Hindi-safe natural-pause WAV chunks (16kHz mono PCM) for the optional
-     * Whisper API mode so Whisper never hits the 448-token Hindi limit or 30s mid-word cut.
-     */
     fun exportHindiSafeWavChunks(
         context: Context,
         uri: Uri,
@@ -428,7 +415,7 @@ object AudioDecoderEngine {
     }
 
     private fun findQuietestSplit(pcm: ByteArray, start: Int, end: Int, fallback: Int): Int {
-        val window = 3200 // 100ms
+        val window = 3200
         var bestPos = fallback
         var bestEnergy = Float.MAX_VALUE
         var p = (start / 2) * 2
@@ -467,8 +454,8 @@ object AudioDecoderEngine {
             header.put("WAVE".toByteArray(Charsets.US_ASCII))
             header.put("fmt ".toByteArray(Charsets.US_ASCII))
             header.putInt(16)
-            header.putShort(1) // PCM
-            header.putShort(1) // Mono
+            header.putShort(1)
+            header.putShort(1)
             header.putInt(sampleRate)
             header.putInt(sampleRate * 2)
             header.putShort(2)
