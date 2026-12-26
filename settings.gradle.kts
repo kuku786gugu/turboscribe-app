@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "TurboScribePro"
+rootProject.name = "TurboScribeProV5"
 include(":app")
