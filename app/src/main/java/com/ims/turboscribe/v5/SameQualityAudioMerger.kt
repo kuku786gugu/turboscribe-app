@@ -15,7 +15,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -219,6 +218,7 @@ object SameQualityAudioMerger {
     }
 
     private data class WavInfo(val sampleRate: Int, val channels: Int, val bitsPerSample: Int, val dataOffset: Int, val dataSize: Int)
+    private data class DecodedPcm(val pcm: ByteArray, val sampleRate: Int, val channels: Int)
 
     private fun parseWavHeader(bytes: ByteArray): WavInfo? {
         if (bytes.size < 44) return null
@@ -299,7 +299,6 @@ object SameQualityAudioMerger {
 
     /** Mixed-format fallback: decode to highest original sample rate & channels lossless WAV. */
     private fun mergeMixedLosslessWav(context: Context, uris: List<Uri>, outName: String): MergeResult {
-        data class DecodedPcm(val pcm: ByteArray, val sampleRate: Int, val channels: Int)
         val clips = mutableListOf<DecodedPcm>()
         var targetRate = 44100
         var targetChannels = 1
