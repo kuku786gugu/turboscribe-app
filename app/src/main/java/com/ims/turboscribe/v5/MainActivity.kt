@@ -149,7 +149,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun saveTextFile(fileName: String, content: String, mimeType: String): String {
             return try {
-                val safeName = fileName.replace(Regex("[^a-zA-Z0-9._\-]"), "_")
+                val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
                 val bytes = content.toByteArray(Charsets.UTF_8)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val values = ContentValues().apply {

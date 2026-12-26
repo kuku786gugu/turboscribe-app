@@ -65,7 +65,7 @@ object SameQualityAudioMerger {
                 detectExt(name, mime)
             }
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val baseName = (customName?.trim()?.replace(Regex("[^a-zA-Z0-9_\-]"), "_")
+            val baseName = (customName?.trim()?.replace(Regex("[^a-zA-Z0-9_-]"), "_")
                 ?.takeIf { it.isNotEmpty() } ?: "IMS_Merged_$stamp")
 
             val allSame = exts.distinct().size == 1
