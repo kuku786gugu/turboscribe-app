@@ -34,8 +34,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStreamReader
+import java.text.SimpleDateFormat
+import java.util.Collections
+import java.util.Date
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -43,9 +47,11 @@ class MainActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("turboscribe_v5_prefs", Context.MODE_PRIVATE) }
 
     private lateinit var tabSync: TextView
+    private lateinit var tabMerge: TextView
     private lateinit var tabFix: TextView
     private lateinit var tabExport: TextView
     private lateinit var panelSync: View
+    private lateinit var panelMerge: View
     private lateinit var panelFix: View
     private lateinit var panelExport: View
 
@@ -60,6 +66,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var chipModeMicro: TextView
     private lateinit var cbOutroGuard: CheckBox
 
+    private lateinit var tvMergeSummary: TextView
+    private lateinit var chipGapNone: TextView
+    private lateinit var chipGapBreath: TextView
+    private lateinit var chipGapPause: TextView
+    private lateinit var rvMergeClips: RecyclerView
+
     private lateinit var etScript13A: EditText
     private lateinit var etRawTranscript: EditText
     private lateinit var etOptionalApiKey: EditText
@@ -67,11 +79,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rvBeats: RecyclerView
 
     private lateinit var beatAdapter: BeatAdapter
+    private lateinit var mergeClipAdapter: MergeClipAdapter
 
     private var selectedAudioUri: Uri? = null
     private var currentAnalysis: AudioAnalysis? = null
     private var currentBeats: MutableList<BeatItem> = mutableListOf()
     private var selectedMode: SplitMode = SplitMode.EMOTION_FIRST
+
+    private val mergeClips: MutableList<MergeClipItem> = mutableListOf()
+    private var selectedGapMs: Long = 0L
 
     private var mediaPlayer: MediaPlayer? = null
     private var playbackStopJob: Job? = null
@@ -80,6 +96,12 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) {
             selectedAudioUri = uri
             runAudioAnalysis(uri)
+        }
+    }
+
+    private val pickMergeClipsLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            addMergeClips(uris)
         }
     }
 
@@ -98,6 +120,7 @@ class MainActivity : AppCompatActivity() {
         bindViews()
         setupTabs()
         setupModeChips()
+        setupGapChips()
         setupActions()
 
         etOptionalApiKey.setText(prefs.getString("whisper_api_key", "") ?: "")
@@ -123,9 +146,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun bindViews() {
         tabSync = findViewById(R.id.tabSync)
+        tabMerge = findViewById(R.id.tabMerge)
         tabFix = findViewById(R.id.tabFix)
         tabExport = findViewById(R.id.tabExport)
         panelSync = findViewById(R.id.panelSync)
+        panelMerge = findViewById(R.id.panelMerge)
         panelFix = findViewById(R.id.panelFix)
         panelExport = findViewById(R.id.panelExport)
 
@@ -140,6 +165,12 @@ class MainActivity : AppCompatActivity() {
         chipModeMicro = findViewById(R.id.chipModeMicro)
         cbOutroGuard = findViewById(R.id.cbOutroGuard)
 
+        tvMergeSummary = findViewById(R.id.tvMergeSummary)
+        chipGapNone = findViewById(R.id.chipGapNone)
+        chipGapBreath = findViewById(R.id.chipGapBreath)
+        chipGapPause = findViewById(R.id.chipGapPause)
+        rvMergeClips = findViewById(R.id.rvMergeClips)
+
         etScript13A = findViewById(R.id.etScript13A)
         etRawTranscript = findViewById(R.id.etRawTranscript)
         etOptionalApiKey = findViewById(R.id.etOptionalApiKey)
@@ -152,20 +183,30 @@ class MainActivity : AppCompatActivity() {
         )
         rvBeats.layoutManager = LinearLayoutManager(this)
         rvBeats.adapter = beatAdapter
+
+        mergeClipAdapter = MergeClipAdapter(
+            onMoveUp = { pos -> moveMergeClip(pos, pos - 1) },
+            onMoveDown = { pos -> moveMergeClip(pos, pos + 1) },
+            onRemove = { pos -> removeMergeClip(pos) }
+        )
+        rvMergeClips.layoutManager = LinearLayoutManager(this)
+        rvMergeClips.adapter = mergeClipAdapter
     }
 
     private fun setupTabs() {
         tabSync.setOnClickListener { switchTab(0) }
-        tabFix.setOnClickListener { switchTab(1) }
-        tabExport.setOnClickListener { switchTab(2) }
+        tabMerge.setOnClickListener { switchTab(1) }
+        tabFix.setOnClickListener { switchTab(2) }
+        tabExport.setOnClickListener { switchTab(3) }
     }
 
     private fun switchTab(index: Int) {
         panelSync.visibility = if (index == 0) View.VISIBLE else View.GONE
-        panelFix.visibility = if (index == 1) View.VISIBLE else View.GONE
-        panelExport.visibility = if (index == 2) View.VISIBLE else View.GONE
+        panelMerge.visibility = if (index == 1) View.VISIBLE else View.GONE
+        panelFix.visibility = if (index == 2) View.VISIBLE else View.GONE
+        panelExport.visibility = if (index == 3) View.VISIBLE else View.GONE
 
-        val tabs = listOf(tabSync, tabFix, tabExport)
+        val tabs = listOf(tabSync, tabMerge, tabFix, tabExport)
         tabs.forEachIndexed { i, tv ->
             if (i == index) {
                 tv.setBackgroundResource(R.drawable.bg_tab_active)
@@ -201,6 +242,30 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupGapChips() {
+        chipGapNone.setOnClickListener { selectGap(0L) }
+        chipGapBreath.setOnClickListener { selectGap(300L) }
+        chipGapPause.setOnClickListener { selectGap(600L) }
+    }
+
+    private fun selectGap(gapMs: Long) {
+        selectedGapMs = gapMs
+        val mapping = listOf(
+            0L to chipGapNone,
+            300L to chipGapBreath,
+            600L to chipGapPause
+        )
+        for ((g, tv) in mapping) {
+            if (g == gapMs) {
+                tv.setBackgroundResource(R.drawable.bg_pill_mint)
+                tv.setTextColor(ContextCompat.getColor(this, R.color.text_on_mint))
+            } else {
+                tv.setBackgroundResource(R.drawable.bg_pill_surface)
+                tv.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            }
+        }
+    }
+
     private fun setupActions() {
         findViewById<View>(R.id.cardAudioPicker).setOnClickListener {
             pickAudioLauncher.launch(arrayOf("audio/*", "video/*"))
@@ -214,6 +279,21 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnClearScript).setOnClickListener {
             etScript13A.setText("")
             updateStatus("13A script cleared.")
+        }
+
+        findViewById<MaterialButton>(R.id.btnAddMergeClips).setOnClickListener {
+            pickMergeClipsLauncher.launch(arrayOf("audio/*", "video/*"))
+        }
+        findViewById<View>(R.id.btnClearMergeClips).setOnClickListener {
+            mergeClips.clear()
+            refreshMergeList()
+            updateStatus("Merge queue cleared.")
+        }
+        findViewById<MaterialButton>(R.id.btnMergeAndSync).setOnClickListener {
+            runOfflineAudioMerge(loadIntoSync = true)
+        }
+        findViewById<MaterialButton>(R.id.btnMergeOnly).setOnClickListener {
+            runOfflineAudioMerge(loadIntoSync = false)
         }
 
         findViewById<MaterialButton>(R.id.btnGenerateSync).setOnClickListener {
@@ -234,6 +314,122 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<MaterialButton>(R.id.btnSaveSrt).setOnClickListener {
             saveExportToDownloads(isSrt = true)
+        }
+    }
+
+    private fun addMergeClips(uris: List<Uri>) {
+        progressBar.visibility = View.VISIBLE
+        progressBar.progress = 20
+        updateStatus("${uris.size} audio clips scan ho rahe hain…")
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            val probed = uris.map { AudioMergerEngine.probeClipMetadata(this@MainActivity, it) }
+            withContext(Dispatchers.Main) {
+                progressBar.visibility = View.GONE
+                mergeClips.addAll(probed)
+                refreshMergeList()
+                updateStatus("${probed.size} clips added • Order set karke Merge button dabayein.")
+            }
+        }
+    }
+
+    private fun moveMergeClip(fromPos: Int, toPos: Int) {
+        if (fromPos !in mergeClips.indices || toPos !in mergeClips.indices) return
+        Collections.swap(mergeClips, fromPos, toPos)
+        refreshMergeList()
+    }
+
+    private fun removeMergeClip(pos: Int) {
+        if (pos !in mergeClips.indices) return
+        mergeClips.removeAt(pos)
+        refreshMergeList()
+    }
+
+    private fun refreshMergeList() {
+        mergeClipAdapter.submitList(mergeClips.toList())
+        val totalMs = mergeClips.sumOf { it.durationMs } +
+            if (mergeClips.size > 1) (mergeClips.size - 1) * selectedGapMs else 0L
+        val durStr = ScriptAlignerEngine.formatSameformatTimestamp(totalMs).removeSurrounding("(", ")")
+        tvMergeSummary.text = "${mergeClips.size} Clips • Total $durStr • 44.1kHz Studio WAV"
+    }
+
+    private fun runOfflineAudioMerge(loadIntoSync: Boolean) {
+        if (mergeClips.size < 2) {
+            toast("Merge karne ke liye kam se kam 2 audio clips add karein!")
+            return
+        }
+
+        progressBar.visibility = View.VISIBLE
+        progressBar.progress = 5
+        updateStatus("Offline Studio Audio Merger ${mergeClips.size} clips jod raha hai…")
+
+        val clipsSnapshot = mergeClips.toList()
+        val gapSnapshot = selectedGapMs
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                val outName = "TurboScribe_Merged_$stamp.wav"
+                val cacheWav = File(cacheDir, outName)
+
+                val mergedDurationMs = AudioMergerEngine.mergeClipsToStudioWav(
+                    context = this@MainActivity,
+                    clips = clipsSnapshot,
+                    gapMs = gapSnapshot,
+                    outputFile = cacheWav
+                ) { pct, msg ->
+                    runOnUiThread {
+                        progressBar.progress = pct
+                        updateStatus(msg)
+                    }
+                }
+
+                // Copy finished WAV cleanly to Downloads/TurboScribePro/
+                saveWavFileToDownloads(cacheWav, outName)
+
+                val durStr = ScriptAlignerEngine.formatSameformatTimestamp(mergedDurationMs)
+                    .removeSurrounding("(", ")")
+
+                withContext(Dispatchers.Main) {
+                    progressBar.visibility = View.GONE
+                    toast("Merged & Saved: Downloads/TurboScribePro/$outName ($durStr)")
+                    updateStatus("Merged ${clipsSnapshot.size} clips ($durStr) -> Downloads/TurboScribePro/$outName")
+
+                    if (loadIntoSync) {
+                        val mergedUri = Uri.fromFile(cacheWav)
+                        selectedAudioUri = mergedUri
+                        switchTab(0)
+                        runAudioAnalysis(mergedUri)
+                    }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    progressBar.visibility = View.GONE
+                    updateStatus("Merge error: ${e.message}")
+                    toast("Merge failed: ${e.message}")
+                }
+            }
+        }
+    }
+
+    private fun saveWavFileToDownloads(sourceFile: File, fileName: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, "audio/wav")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TurboScribePro")
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("MediaStore URI null")
+            contentResolver.openOutputStream(uri)?.use { os ->
+                FileInputStream(sourceFile).use { fis ->
+                    fis.copyTo(os, 65536)
+                }
+            }
+        } else {
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "TurboScribePro")
+            dir.mkdirs()
+            sourceFile.copyTo(File(dir, fileName), overwrite = true)
         }
     }
 
@@ -282,7 +478,7 @@ class MainActivity : AppCompatActivity() {
     private fun runOfflineScriptSync() {
         val analysis = currentAnalysis
         if (analysis == null) {
-            toast("Pehle upar se Audio file select karein!")
+            toast("Pehle upar se Audio file select ya Merge karein!")
             return
         }
         val script = etScript13A.text.toString().trim()
@@ -310,7 +506,7 @@ class MainActivity : AppCompatActivity() {
                     avgSec
                 )
                 updateStatus("Done! ${beats.size} emotion-synced beats ready • ▶ Play tap karke check karein.")
-                switchTab(2)
+                switchTab(3)
             }
         }
     }
@@ -340,7 +536,7 @@ class MainActivity : AppCompatActivity() {
                 tvExportSummary.text =
                     "${report.beats.size} Beats • ${report.fixedWordCount} Hindi Fixes • +${report.emotionSplitsAdded} Emotion Splits"
                 updateStatus("Auto-Fix complete! ${report.fixedWordCount} words fixed, ${report.droppedHallucinations} outros dropped.")
-                switchTab(2)
+                switchTab(3)
             }
         }
     }
@@ -395,7 +591,7 @@ class MainActivity : AppCompatActivity() {
                     tvExportSummary.text =
                         "${report.beats.size} Whisper Beats • ${report.fixedWordCount} Hindi Fixes • +${report.emotionSplitsAdded} Emotion Splits"
                     updateStatus("Whisper + Emotion Split complete (${report.beats.size} beats)!")
-                    switchTab(2)
+                    switchTab(3)
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -418,7 +614,11 @@ class MainActivity : AppCompatActivity() {
         stopPlayback()
         try {
             val mp = MediaPlayer().apply {
-                setDataSource(this@MainActivity, uri)
+                if (uri.scheme == "file" && uri.path != null) {
+                    setDataSource(uri.path!!)
+                } else {
+                    setDataSource(this@MainActivity, uri)
+                }
                 prepare()
                 seekTo(beat.startMs.toInt())
                 start()
@@ -490,7 +690,7 @@ class MainActivity : AppCompatActivity() {
             .substringBeforeLast('.')
             .replace(Regex("[^a-zA-Z0-9_-]"), "_")
         val ext = if (isSrt) "srt" else "txt"
-        val fileName = "${baseName}_14A_v51.$ext"
+        val fileName = "${baseName}_14A_v52.$ext"
         val content = if (isSrt) {
             ScriptAlignerEngine.exportSrt(currentBeats)
         } else {

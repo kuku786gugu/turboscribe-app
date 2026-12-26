@@ -72,7 +72,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Dialogue-First Emotion Sync • Max 12s • 14A Ready"
+                android:text="Emotion Sync • Offline Audio Merge • 14A Ready"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -92,7 +92,7 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Segmented 3-Tab Studio Switcher -->
+    <!-- Segmented 4-Tab Studio Switcher -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="44dp"
@@ -105,12 +105,23 @@
             android:id="@+id/tabSync"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_weight="1.15"
             android:background="@drawable/bg_tab_active"
             android:gravity="center"
             android:text="@string/tab_sync"
             android:textColor="@color/text_on_mint"
-            android:textSize="13sp"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tabMerge"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="@string/tab_merge"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
@@ -121,7 +132,7 @@
             android:gravity="center"
             android:text="@string/tab_fix"
             android:textColor="@color/text_secondary"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
@@ -132,7 +143,7 @@
             android:gravity="center"
             android:text="@string/tab_export"
             android:textColor="@color/text_secondary"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -147,7 +158,7 @@
         android:paddingEnd="14dp"
         android:paddingTop="8dp"
         android:paddingBottom="8dp"
-        android:text="Ready • Audio load karein aur 13A Hindi script paste karein"
+        android:text="Ready • Audio load/merge karein aur 13A Hindi script paste karein"
         android:textColor="@color/text_secondary"
         android:textSize="12sp" />
 
@@ -179,7 +190,6 @@
             android:orientation="vertical"
             android:paddingBottom="16dp">
 
-            <!-- Audio Dropzone & Live Waveform Studio Card -->
             <LinearLayout
                 android:id="@+id/cardAudioPicker"
                 android:layout_width="match_parent"
@@ -243,7 +253,6 @@
                     android:visibility="gone" />
             </LinearLayout>
 
-            <!-- Dialogue-First Emotion & Action Mode Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -325,7 +334,6 @@
                     app:buttonTint="@color/accent_mint" />
             </LinearLayout>
 
-            <!-- 13A Reference Script Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -408,7 +416,184 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- TAB 2: FIX RAW TRANSCRIPT PANEL -->
+    <!-- TAB 2: OFFLINE MULTI-AUDIO MERGER PANEL -->
+    <LinearLayout
+        android:id="@+id/panelMerge"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_studio_card"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:layout_marginBottom="10dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:layout_marginBottom="8dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="100% Offline Audio Merger"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvMergeSummary"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="0 Clips • 44.1kHz Lossless Studio WAV"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/btnClearMergeClips"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_pill_surface"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp"
+                    android:text="Clear All"
+                    android:textColor="@color/accent_coral"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Gap Between Clips Selector -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Gap Between Merged Clips"
+                android:textColor="@color/text_muted"
+                android:textSize="11sp"
+                android:layout_marginBottom="6dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="10dp">
+
+                <TextView
+                    android:id="@+id/chipGapNone"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_pill_mint"
+                    android:gravity="center"
+                    android:text="0.0s Seamless"
+                    android:textColor="@color/text_on_mint"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/chipGapBreath"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_pill_surface"
+                    android:gravity="center"
+                    android:text="0.3s Breath"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/chipGapPause"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_pill_surface"
+                    android:gravity="center"
+                    android:text="0.6s Pause"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAddMergeClips"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:text="@string/btn_add_clips"
+                android:textAllCaps="false"
+                android:textColor="@color/accent_cyan"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/pill_cyan_bg"
+                app:cornerRadius="12dp"
+                app:strokeColor="@color/accent_cyan"
+                app:strokeWidth="1dp" />
+        </LinearLayout>
+
+        <!-- Merge Queue List -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvMergeClips"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingBottom="8dp" />
+
+        <!-- Merge Action Buttons -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="6dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMergeAndSync"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:text="@string/btn_merge_and_sync"
+                android:textAllCaps="false"
+                android:textColor="@color/text_on_mint"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/accent_mint"
+                app:cornerRadius="14dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMergeOnly"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="6dp"
+                android:text="@string/btn_merge_only"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/bg_card_elevated"
+                app:cornerRadius="12dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- TAB 3: FIX RAW TRANSCRIPT PANEL -->
     <ScrollView
         android:id="@+id/panelFix"
         android:layout_width="match_parent"
@@ -530,7 +715,7 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- TAB 3: EXPORT 14A PANEL -->
+    <!-- TAB 4: EXPORT 14A PANEL -->
     <LinearLayout
         android:id="@+id/panelExport"
         android:layout_width="match_parent"

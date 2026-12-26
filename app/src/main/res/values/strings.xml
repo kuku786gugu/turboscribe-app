@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TurboScribe Pro v5.1</string>
+    <string name="app_name">TurboScribe Pro v5.2</string>
     <string name="brand_title">TurboScribe</string>
-    <string name="brand_badge">PRO v5.1</string>
+    <string name="brand_badge">PRO v5.2</string>
     <string name="offline_status">100% OFFLINE</string>
     <string name="tab_sync">Sync 13A</string>
+    <string name="tab_merge">Merge</string>
     <string name="tab_fix">Fix Text</string>
-    <string name="tab_export">Export 14A</string>
+    <string name="tab_export">Export</string>
     <string name="pick_audio_title">Tap to Load Audio / Video</string>
     <string name="pick_audio_sub">MP3, WAV, M4A, AAC, MP4 • Local 16kHz VAD Engine</string>
     <string name="script_hint">Yahan apni 13A ki asli Hindi script paste karein (ya .txt file load karein)…</string>
@@ -16,4 +17,7 @@
     <string name="btn_copy_sameformat">Copy 14A TXT</string>
     <string name="btn_save_txt">Save .TXT</string>
     <string name="btn_save_srt">Save .SRT</string>
+    <string name="btn_add_clips">+ Add Audio Clips</string>
+    <string name="btn_merge_and_sync">Merge, Save &amp; Load to Sync</string>
+    <string name="btn_merge_only">Merge &amp; Save .WAV Only</string>
 </resources>

@@ -6,17 +6,14 @@ import kotlin.math.min
 
 object ScriptAlignerEngine {
 
-    // Visual/Emotion shift connectors where a new scene/camera shot begins inside a sentence
     private val VISUAL_SHIFT_REGEX = Regex(
         "\\s+(?=(?:लेकिन|परंतु|परन्तु|मगर|किन्तु|तभी|अचानक|उसी पल|इतने में|जबकि|फिर भी|और वह|और उसने|और उसकी|और उसके|और उसका|और वे|और उन्होंने|और फिर|और तभी|और अचानक|जहाँ वह|जहां वह)(?=\\s|$))"
     )
 
-    // Comma + conjunction visual shift (e.g., "गरम खून बहेगा, और वह फिर से...")
     private val COMMA_SHIFT_REGEX = Regex(
         "(?<=,)\\s+(?=(?:और|लेकिन|मगर|तभी|अचानक|फिर|जहाँ|जहां|जब|क्योंकि|ताकि)(?=\\s|$))"
     )
 
-    // Action/Verb endings in Hindi indicating a complete visual clause before a comma
     private val HINDI_CLAUSE_VERB_ENDINGS = listOf(
         "था", "थी", "थे", "है", "हैं", "हुआ", "हुई", "हुए",
         "गया", "गई", "गईं", "गए", "गिरा", "उठा", "उठी", "उठेगा",
@@ -24,13 +21,6 @@ object ScriptAlignerEngine {
         "चीखा", "हँसा", "रोया", "रुका", "भागा", "कूदा", "देखा", "सुना", "खुला", "खुली", "खुल गईं"
     )
 
-    /**
-     * 14A DIALOGUE-FIRST EMOTION & ACTION ENGINE:
-     * Splits strictly by emotional/visual/action shifts — NOT fixed second timers.
-     * - 1 continuous action/emotion -> stays 1 single timestamp (up to 12s ceiling).
-     * - 2-3 emotions/actions in 0-7s -> splits into 2-3 exact sub-timestamps.
-     * - Never merges two separate sentences together (except 1-2 word SFX like "सन्न!").
-     */
     fun alignScriptToAudio(
         rawScript: String,
         analysis: AudioAnalysis,
@@ -80,15 +70,10 @@ object ScriptAlignerEngine {
             )
         }
 
-        // Strict 12-second hard ceiling backup ONLY if a single continuous beat exceeds 12s
         return enforceMaxCeiling(beats, mode.maxCeilingSec)
     }
 
-    /**
-     * Core Dialogue-First Emotion & Action Splitter (reusable for both Sync 13A and Fix Text).
-     */
     fun splitByEmotionAndAction(text: String, mode: SplitMode): List<String> {
-        // Step 1: Hard sentence boundaries (।, ?, !) — NEVER merge two separate sentences!
         val rawSentences = Regex("[^।?!\\n]+[।?!]*")
             .findAll(text)
             .map { it.value.trim() }
@@ -97,7 +82,6 @@ object ScriptAlignerEngine {
 
         if (rawSentences.isEmpty()) return listOf(text.trim())
 
-        // Attach tiny 1-2 word SFX/interjections (e.g. "सन्न!", "खटाक!") to the next visual action
         val sentences = mutableListOf<String>()
         var idx = 0
         while (idx < rawSentences.size) {
@@ -113,7 +97,6 @@ object ScriptAlignerEngine {
         }
 
         if (mode == SplitMode.SENTENCE_ONLY) {
-            // Only split on sentences + strong twist words (लेकिन/तभी/अचानक)
             val out = mutableListOf<String>()
             val twistRegex = Regex("\\s+(?=(?:लेकिन|परंतु|मगर|तभी|अचानक)(?=\\s|$))")
             for (s in sentences) {
@@ -123,20 +106,15 @@ object ScriptAlignerEngine {
             return out
         }
 
-        // EMOTION_FIRST & DEEP_MICRO: Split inside each sentence on genuine visual/emotion shifts
         val finalBeats = mutableListOf<String>()
         for (sentence in sentences) {
-            // 1. Split on comma + shift connector (", और", ", लेकिन", ", फिर", ", जहाँ")
             val stage1 = sentence.split(COMMA_SHIFT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }
 
-            // 2. Split on visual/subject shift connectors ("और उसकी", "और वह", "लेकिन", "तभी", "अचानक")
             val stage2 = mutableListOf<String>()
             for (part in stage1) {
                 stage2.addAll(part.split(VISUAL_SHIFT_REGEX).map { it.trim() }.filter { it.isNotEmpty() })
             }
 
-            // 3. Split on dual-clause commas ONLY when the left side ends with an action/verb
-            //    (preserves descriptive commas like "ऊँची, अंधेरी छत" or "बिना एक भी आवाज़ किए, कबीर...")
             val stage3 = mutableListOf<String>()
             for (part in stage2) {
                 stage3.addAll(splitOnActionComma(part, aggressive = (mode == SplitMode.DEEP_MICRO)))

@@ -1,5 +1,7 @@
 package com.ims.turboscribe.v5
 
+import android.net.Uri
+
 data class SpeechSegment(
     val startMs: Long,
     val endMs: Long,
@@ -22,11 +24,17 @@ data class BeatItem(
     val startMs: Long,
     val endMs: Long,
     var text: String,
-    val emotionTag: String = "Action",
+    val emotionTag: String = "🎬 Action",
     val wasSpellingFixed: Boolean = false
 ) {
     val durationSec: Double get() = (endMs - startMs).coerceAtLeast(100L) / 1000.0
 }
+
+data class MergeClipItem(
+    val uri: Uri,
+    val displayName: String,
+    val durationMs: Long
+)
 
 enum class SplitMode(
     val label: String,

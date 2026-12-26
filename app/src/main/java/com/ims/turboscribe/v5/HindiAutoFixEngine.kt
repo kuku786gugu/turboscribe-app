@@ -32,7 +32,6 @@ object HindiAutoFixEngine {
             return FixReport(emptyList(), 0, 0, 0)
         }
 
-        // 1. Drop outro hallucinations & consecutive duplicates
         val filtered = mutableListOf<BeatItem>()
         var dropped = 0
         for (b in parsed) {
@@ -47,7 +46,6 @@ object HindiAutoFixEngine {
             }
         }
 
-        // 2. Fix Hindi spelling against 13A reference script
         val refWords = extractRefTokens(referenceScript13A)
         val refNormalized = refWords.map { it to normalizeDevanagariPhonetic(it) }
         val refBigrams = mutableListOf<Pair<String, String>>()
@@ -67,7 +65,6 @@ object HindiAutoFixEngine {
             }
         }
 
-        // 3. Apply Dialogue-First Emotion & Action splitting inside each timestamp block
         val outBeats = mutableListOf<BeatItem>()
         var splitsAdded = 0
         var idx = 1
@@ -98,7 +95,6 @@ object HindiAutoFixEngine {
                     )
                 }
             } else if (totalDur > maxMs) {
-                // 12s Hard Ceiling Backup
                 val words = b.text.split(Regex("\\s+")).filter { it.isNotEmpty() }
                 val parts = max(2, ceil(totalDur.toDouble() / maxMs).toInt())
                 val wpp = max(1, (words.size + parts - 1) / parts)

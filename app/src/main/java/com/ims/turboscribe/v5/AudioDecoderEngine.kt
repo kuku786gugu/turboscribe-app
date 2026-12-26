@@ -21,6 +21,9 @@ object AudioDecoderEngine {
     private const val WAVEFORM_BARS = 110
 
     fun resolveDisplayName(context: Context, uri: Uri): String {
+        if (uri.scheme == "file") {
+            return uri.lastPathSegment ?: "merged_audio.wav"
+        }
         var name = "audio_clip"
         try {
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
@@ -42,7 +45,11 @@ object AudioDecoderEngine {
     ): AudioAnalysis {
         val displayName = resolveDisplayName(context, uri)
         val extractor = MediaExtractor()
-        extractor.setDataSource(context, uri, null)
+        if (uri.scheme == "file" && uri.path != null) {
+            extractor.setDataSource(uri.path!!)
+        } else {
+            extractor.setDataSource(context, uri, null)
+        }
 
         var audioTrackIdx = -1
         var format: MediaFormat? = null
@@ -301,7 +308,11 @@ object AudioDecoderEngine {
         cacheDir: File
     ): List<Pair<File, Long>> {
         val extractor = MediaExtractor()
-        extractor.setDataSource(context, uri, null)
+        if (uri.scheme == "file" && uri.path != null) {
+            extractor.setDataSource(uri.path!!)
+        } else {
+            extractor.setDataSource(context, uri, null)
+        }
         var trackIdx = -1
         var format: MediaFormat? = null
         for (i in 0 until extractor.trackCount) {
