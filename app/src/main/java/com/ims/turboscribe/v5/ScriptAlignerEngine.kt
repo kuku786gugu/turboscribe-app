@@ -1,5 +1,6 @@
 package com.ims.turboscribe.v5
 
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -7,19 +8,29 @@ import kotlin.math.min
 object ScriptAlignerEngine {
 
     private val VISUAL_SHIFT_REGEX = Regex(
-        "\\s+(?=(?:लेकिन|परंतु|परन्तु|मगर|किन्तु|तभी|अचानक|उसी पल|इतने में|जबकि|फिर भी|और वह|और उसने|और उसकी|और उसके|और उसका|और वे|और उन्होंने|और फिर|और तभी|और अचानक|जहाँ वह|जहां वह)(?=\\s|$))"
+        "\\s+(?=(?:लेकिन|परंतु|परन्तु|मगर|किन्तु|तभी|अचानक|उसी पल|उसी क्षण|इतने में|जबकि|फिर भी|इतना सुनते ही|यह देखते ही|पलक झपकते ही|तुरंत ही|जैसे ही|जिसके बाद|उसने कहा|वह बोला|वह बोली|वह चिल्लाया|तब उसने|और वह|और उसने|और उसकी|और उसके|और उसका|और वे|और उन्होंने|और फिर|और तभी|और अचानक|जहाँ वह|जहां वह)(?=\\s|$))"
     )
 
     private val COMMA_SHIFT_REGEX = Regex(
-        "(?<=,)\\s+(?=(?:और|लेकिन|मगर|तभी|अचानक|फिर|जहाँ|जहां|जब|क्योंकि|ताकि)(?=\\s|$))"
+        "(?<=,)\\s+(?=(?:और|लेकिन|मगर|तभी|अचानक|फिर|जहाँ|जहां|जब|क्योंकि|ताकि|पर|किंतु)(?=\\s|$))"
     )
 
     private val HINDI_CLAUSE_VERB_ENDINGS = listOf(
         "था", "थी", "थे", "है", "हैं", "हुआ", "हुई", "हुए",
         "गया", "गई", "गईं", "गए", "गिरा", "उठा", "उठी", "उठेगा",
         "कटेगी", "बहेगा", "डालेगा", "लगा", "लगी", "लगे", "बोला", "बोली",
-        "चीखा", "हँसा", "रोया", "रुका", "भागा", "कूदा", "देखा", "सुना", "खुला", "खुली", "खुल गईं"
+        "चीखा", "हँसा", "रोया", "रुका", "भागा", "कूदा", "देखा", "सुना",
+        "खुला", "खुली", "खुल गईं", "किया", "दिया", "लिया", "करके", "कहा", "सोचा"
     )
+
+    private val GRAMMAR_SPLIT_WORDS = setOf(
+        "कि", "तो", "और", "फिर", "जब", "जहाँ", "जहां", "क्योंकि", "ताकि", "जिसने", "जिससे", "मगर", "लेकिन", "पर"
+    )
+
+    private val ZONE_TWIST = listOf("लेकिन", "परंतु", "मगर", "तभी", "अचानक", "भूल गया", "उसी पल", "किन्तु", "पलक झपकते")
+    private val ZONE_IMPACT = listOf("खून", "गर्दन", "कटार", "तलवार", "वार", "कलाई", "चीरता", "काट", "हमला", "बिजली", "टकरा", "प्रहार", "गिरा", "मौत", "धमाका")
+    private val ZONE_EMOTION = listOf("पागलपन", "जीत", "यकीन", "डर", "क्रोध", "गुस्सा", "हँस", "रो", "दर्द", "खौफ", "चीख", "नफरत", "हैरान", "काँप", "आँसू", "मुस्कान")
+    private val ZONE_REVEAL = listOf("आँखें", "खुल", "गलियारे", "दिखा", "प्रकट", "छत", "अंधेरे", "चमक", "साये", "जाग", "सुबह", "चेहरा", "रहस्य")
 
     fun alignScriptToAudio(
         rawScript: String,
@@ -33,6 +44,17 @@ object ScriptAlignerEngine {
             listOf(SpeechSegment(0L, analysis.durationMs.coerceAtLeast(1000L), 0.1f))
         }
         val totalSpeechMs = activeSegments.sumOf { it.durationMs }.coerceAtLeast(1000L)
+
+        // Collect real voice pauses: >= 80ms micro breath-dips for Step 2 (handles dead-silence-removed audio),
+        // or >= 300ms natural breath pauses for Emotion-First / Deep Micro
+        val minPauseGapMs = if (mode == SplitMode.STEP_2) 80L else 300L
+        val breathPausesMs = mutableListOf<Long>()
+        for (i in 0 until activeSegments.size - 1) {
+            val gap = activeSegments[i + 1].startMs - activeSegments[i].endMs
+            if (gap >= minPauseGapMs) {
+                breathPausesMs.add(activeSegments[i + 1].startMs)
+            }
+        }
 
         val visualBeats = splitByEmotionAndAction(cleaned, mode)
         if (visualBeats.isEmpty()) return emptyList()
@@ -53,8 +75,23 @@ object ScriptAlignerEngine {
                 cumulativeSpeechMs.toLong().coerceIn(startSpeechMs + 300L, totalSpeechMs)
             }
 
-            val mappedStart = mapSpeechOffsetToAudioTime(startSpeechMs, activeSegments)
-            val mappedEnd = mapSpeechOffsetToAudioTime(endSpeechMs, activeSegments)
+            var mappedStart = mapSpeechOffsetToAudioTime(startSpeechMs, activeSegments)
+            var mappedEnd = mapSpeechOffsetToAudioTime(endSpeechMs, activeSegments)
+
+            // Layer 2: Snap beat start to a real nearby audio breath-pause (+-450ms)
+            if (i > 0 && breathPausesMs.isNotEmpty()) {
+                val nearestPause = breathPausesMs.minByOrNull { abs(it - mappedStart) }
+                if (nearestPause != null && abs(nearestPause - mappedStart) <= 450L) {
+                    val prevStart = beats.last().startMs
+                    if (nearestPause > prevStart + 400L && nearestPause < mappedEnd - 300L) {
+                        mappedStart = nearestPause
+                        val prev = beats.removeAt(beats.lastIndex)
+                        beats.add(prev.copy(endMs = nearestPause))
+                    }
+                }
+            }
+
+            mappedEnd = mappedEnd
                 .coerceAtLeast(mappedStart + 300L)
                 .coerceAtMost(analysis.durationMs)
 
@@ -70,7 +107,16 @@ object ScriptAlignerEngine {
             )
         }
 
-        return enforceMaxCeiling(beats, mode.maxCeilingSec)
+        // Exact Audio-End Lock: ensure final beat closes cleanly at exact audio duration
+        if (beats.isNotEmpty() && analysis.durationMs > 0L) {
+            val last = beats.last()
+            if (last.endMs != analysis.durationMs && analysis.durationMs > last.startMs + 200L) {
+                beats[beats.lastIndex] = last.copy(endMs = analysis.durationMs)
+            }
+        }
+
+        // Layer 3: Grammar-Safe 12s Hard Ceiling Backup
+        return enforceGrammarSafeCeiling(beats, mode.maxCeilingSec)
     }
 
     fun splitByEmotionAndAction(text: String, mode: SplitMode): List<String> {
@@ -96,14 +142,46 @@ object ScriptAlignerEngine {
             }
         }
 
-        if (mode == SplitMode.SENTENCE_ONLY) {
-            val out = mutableListOf<String>()
-            val twistRegex = Regex("\\s+(?=(?:लेकिन|परंतु|मगर|तभी|अचानक)(?=\\s|$))")
+        if (mode == SplitMode.STEP_2) {
+            // Step 2: Direct Dialogue-First 3s-6s Short-Beat Pacing (max 12s ceiling)
+            val step2Beats = mutableListOf<String>()
+            val step2ClauseRegex = Regex(",\\s+(?=(?:और|लेकिन|पर|मगर|तभी|अचानक|जबकि|क्योंकि|फिर)(?=\\s|$))")
+            val step2DashRegex = Regex("\\s*[—–]\\s*")
+            val step2MidConnector = Regex("\\s+(?=(?:और|लेकिन|परंतु|मगर|तभी|अचानक)(?=\\s|$))")
+
             for (s in sentences) {
-                val parts = s.split(twistRegex).map { it.trim() }.filter { it.isNotEmpty() }
-                out.addAll(mergeTinyFragments(parts, minWords = 3))
+                val wc = wordCount(s)
+                if (wc <= 16) {
+                    // Clean 3s-6s visual beat as-is
+                    step2Beats.add(s)
+                    continue
+                }
+                // Split long sentences (>16 words, ~6s+) cleanly on natural comma/connector or dash
+                val firstPass = s.split(step2ClauseRegex).map { it.trim() }.filter { it.isNotEmpty() }
+                val balanced = mutableListOf<String>()
+                for (part in firstPass) {
+                    if (wordCount(part) > 16 && (part.contains("—") || part.contains("–"))) {
+                        val dashParts = part.split(step2DashRegex).map { it.trim() }.filter { it.isNotEmpty() }
+                        balanced.addAll(dashParts)
+                    } else if (wordCount(part) > 16) {
+                        val connParts = part.split(step2MidConnector).map { it.trim() }.filter { it.isNotEmpty() }
+                        balanced.addAll(connParts)
+                    } else {
+                        balanced.add(part)
+                    }
+                }
+                // Ensure no beat exceeds ~18 words (~6.5s) by splitting at nearest comma/midpoint
+                val finalPass = mutableListOf<String>()
+                for (seg in balanced) {
+                    if (wordCount(seg) > 18) {
+                        finalPass.addAll(splitOnActionComma(seg, aggressive = true))
+                    } else {
+                        finalPass.add(seg)
+                    }
+                }
+                step2Beats.addAll(mergeTinyFragments(finalPass, minWords = 4))
             }
-            return out
+            return step2Beats.filter { it.isNotBlank() }
         }
 
         val finalBeats = mutableListOf<String>()
@@ -120,10 +198,66 @@ object ScriptAlignerEngine {
                 stage3.addAll(splitOnActionComma(part, aggressive = (mode == SplitMode.DEEP_MICRO)))
             }
 
-            finalBeats.addAll(mergeTinyFragments(stage3, minWords = if (mode == SplitMode.DEEP_MICRO) 2 else 3))
+            // Layer 1B: Mid-sentence emotion-zone flip on long unpunctuated dialogues (>= 15 words)
+            val stage4 = mutableListOf<String>()
+            for (part in stage3) {
+                stage4.addAll(splitOnMidSentenceEmotionShift(part))
+            }
+
+            finalBeats.addAll(mergeTinyFragments(stage4, minWords = if (mode == SplitMode.DEEP_MICRO) 2 else 3))
         }
 
         return finalBeats.filter { it.isNotBlank() }
+    }
+
+    /**
+     * Detects when a long unpunctuated dialogue (>= 15 words) transitions from one emotion zone
+     * to another (e.g. Calm -> Shock/Rage, or Setup -> Reveal) and splits cleanly at the shift.
+     */
+    private fun splitOnMidSentenceEmotionShift(clause: String): List<String> {
+        val words = clause.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.size < 15) return listOf(clause)
+
+        var currentZone = 0
+        var splitAt = -1
+        for (i in words.indices) {
+            val z = wordEmotionZone(words[i])
+            if (z != 0) {
+                if (currentZone == 0) {
+                    currentZone = z
+                } else if (z != currentZone && i >= 5 && (words.size - i) >= 5) {
+                    // Prefer splitting right at a grammar connector just before the emotion shift
+                    var best = i
+                    for (back in max(4, i - 3)..i) {
+                        if (words[back] in GRAMMAR_SPLIT_WORDS || endsWithActionVerb(words[back - 1])) {
+                            best = back
+                            break
+                        }
+                    }
+                    splitAt = best
+                    break
+                }
+            }
+        }
+
+        return if (splitAt in 4..(words.size - 4)) {
+            val left = words.subList(0, splitAt).joinToString(" ")
+            val right = words.subList(splitAt, words.size).joinToString(" ")
+            listOf(left, right)
+        } else {
+            listOf(clause)
+        }
+    }
+
+    private fun wordEmotionZone(word: String): Int {
+        val w = word.lowercase()
+        return when {
+            ZONE_TWIST.any { w.contains(it) } -> 1
+            ZONE_IMPACT.any { w.contains(it) } -> 2
+            ZONE_EMOTION.any { w.contains(it) } -> 3
+            ZONE_REVEAL.any { w.contains(it) } -> 4
+            else -> 0
+        }
     }
 
     private fun splitOnActionComma(clause: String, aggressive: Boolean): List<String> {
@@ -180,16 +314,11 @@ object ScriptAlignerEngine {
     fun classifyEmotionTag(text: String): String {
         val t = text.lowercase()
         return when {
-            listOf("लेकिन", "परंतु", "मगर", "तभी", "अचानक", "भूल गया", "उसी पल", "किन्तु").any { t.contains(it) } ->
-                "⚡ Twist"
-            listOf("खून", "गर्दन", "कटार", "तलवार", "वार", "कलाई", "चीरता", "काट", "हमला", "बिजली", "टकरा", "प्रहार", "गिरा", "मौत").any { t.contains(it) } ->
-                "⚔️ Impact"
-            listOf("पागलपन", "जीत", "यकीन", "डर", "क्रोध", "गुस्सा", "हँस", "रो", "दर्द", "खौफ", "चीख", "नफरत", "हैरान", "काँप").any { t.contains(it) } ->
-                "😈 Emotion"
-            listOf("आँखें", "खुल", "गलियारे", "दिखा", "प्रकट", "छत", "अंधेरे", "चमक", "साये", "जाग", "सुबह", "चेहरा").any { t.contains(it) } ->
-                "👁️ Reveal"
-            else ->
-                "🎬 Action"
+            ZONE_TWIST.any { t.contains(it) } -> "⚡ Twist"
+            ZONE_IMPACT.any { t.contains(it) } -> "⚔️ Impact"
+            ZONE_EMOTION.any { t.contains(it) } -> "😈 Emotion"
+            ZONE_REVEAL.any { t.contains(it) } -> "👁️ Reveal"
+            else -> "🎬 Action"
         }
     }
 
@@ -206,40 +335,71 @@ object ScriptAlignerEngine {
             .trim()
     }
 
-    private fun enforceMaxCeiling(beats: List<BeatItem>, maxCeilingSec: Double): List<BeatItem> {
+    /**
+     * Layer 3: Grammar-Safe 12s Hard Ceiling Backup.
+     * Finds the nearest Hindi action verb or grammar connector around the target split point
+     * so long narrations are NEVER cut mid-phrase.
+     */
+    private fun enforceGrammarSafeCeiling(beats: List<BeatItem>, maxCeilingSec: Double): List<BeatItem> {
         val out = mutableListOf<BeatItem>()
         val maxMs = (maxCeilingSec * 1000.0).toLong()
         var idx = 1
         for (b in beats) {
             val dur = b.endMs - b.startMs
             val words = b.text.split(Regex("\\s+")).filter { it.isNotEmpty() }
-            if (dur > maxMs && words.size >= 6) {
+            if (dur > maxMs && words.size >= 8) {
                 val parts = max(2, ceil(dur.toDouble() / maxMs).toInt())
-                val wordsPerPart = max(1, (words.size + parts - 1) / parts)
-                val partDur = dur / parts
-                for (p in 0 until parts) {
-                    val wStart = p * wordsPerPart
-                    if (wStart >= words.size) break
-                    val wEnd = min(words.size, wStart + wordsPerPart)
-                    val sliceText = words.subList(wStart, wEnd).joinToString(" ")
-                    val pStart = b.startMs + p * partDur
-                    val pEnd = if (p == parts - 1) b.endMs else b.startMs + (p + 1) * partDur
+                val splitIndices = mutableListOf(0)
+                for (p in 1 until parts) {
+                    val ideal = (words.size * p) / parts
+                    val best = findBestGrammarSplit(words, ideal, splitIndices.last() + 3, words.size - 3)
+                    splitIndices.add(best)
+                }
+                splitIndices.add(words.size)
+
+                val totalW = words.size.toDouble().coerceAtLeast(1.0)
+                var curStart = b.startMs
+                for (p in 0 until splitIndices.size - 1) {
+                    val ws = splitIndices[p]
+                    val we = splitIndices[p + 1]
+                    if (ws >= we) continue
+                    val sliceText = words.subList(ws, we).joinToString(" ")
+                    val frac = (we - ws).toDouble() / totalW
+                    val pEnd = if (p == splitIndices.size - 2) b.endMs else (curStart + (dur * frac).toLong()).coerceAtLeast(curStart + 400L)
                     out.add(
                         BeatItem(
                             index = idx++,
-                            startMs = pStart,
+                            startMs = curStart,
                             endMs = pEnd,
                             text = sliceText,
                             emotionTag = classifyEmotionTag(sliceText),
                             wasSpellingFixed = b.wasSpellingFixed
                         )
                     )
+                    curStart = pEnd
                 }
             } else {
                 out.add(b.copy(index = idx++))
             }
         }
         return out
+    }
+
+    private fun findBestGrammarSplit(words: List<String>, ideal: Int, minIdx: Int, maxIdx: Int): Int {
+        val lo = max(minIdx, ideal - 4)
+        val hi = min(maxIdx, ideal + 4)
+        var bestIdx = ideal.coerceIn(minIdx, maxIdx)
+        var bestDist = Int.MAX_VALUE
+        for (i in lo..hi) {
+            val isGoodBoundary = words[i] in GRAMMAR_SPLIT_WORDS ||
+                endsWithActionVerb(words[i - 1].trimEnd(',', '।')) ||
+                words[i - 1].endsWith(",")
+            if (isGoodBoundary && abs(i - ideal) < bestDist) {
+                bestDist = abs(i - ideal)
+                bestIdx = i
+            }
+        }
+        return bestIdx
     }
 
     private fun mapSpeechOffsetToAudioTime(speechOffsetMs: Long, segments: List<SpeechSegment>): Long {

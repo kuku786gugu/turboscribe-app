@@ -11,8 +11,8 @@ android {
         applicationId = "com.ims.turboscribe.v5"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "5.2.0"
+        versionCode = 9
+        versionName = "5.4.0"
     }
 
     buildTypes {

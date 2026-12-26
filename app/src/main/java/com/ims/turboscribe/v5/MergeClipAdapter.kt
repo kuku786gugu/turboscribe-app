@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import java.util.Locale
 
 class MergeClipAdapter(
     private val onMoveUp: (Int) -> Unit,
@@ -44,7 +45,9 @@ class MergeClipAdapter(
             tvName.text = item.displayName
             val durStr = ScriptAlignerEngine.formatSameformatTimestamp(item.durationMs)
                 .removeSurrounding("(", ")")
-            tvDuration.text = durStr
+            val chStr = if (item.channelCount == 2) "Stereo" else "Mono"
+            val khz = String.format(Locale.US, "%.1fkHz", item.sampleRate / 1000.0)
+            tvDuration.text = "$durStr • $khz $chStr"
             btnUp.setOnClickListener { onMoveUp(pos) }
             btnDown.setOnClickListener { onMoveDown(pos) }
             btnRemove.setOnClickListener { onRemove(pos) }

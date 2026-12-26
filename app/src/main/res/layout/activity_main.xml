@@ -297,14 +297,14 @@
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/chipModeSentence"
+                        android:id="@+id/chipModeStep2"
                         android:layout_width="0dp"
                         android:layout_height="34dp"
                         android:layout_weight="1"
                         android:layout_marginStart="6dp"
                         android:background="@drawable/bg_pill_surface"
                         android:gravity="center"
-                        android:text="1-Sentence"
+                        android:text="Step 2"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -449,7 +449,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="100% Offline Audio Merger"
+                        android:text="Same-Quality Audio Merger"
                         android:textColor="@color/text_primary"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -459,7 +459,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="0 Clips • 44.1kHz Lossless Studio WAV"
+                        android:text="0 Clips • Original Format &amp; Quality (0% Drop)"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -475,60 +475,6 @@
                     android:paddingBottom="5dp"
                     android:text="Clear All"
                     android:textColor="@color/accent_coral"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Gap Between Clips Selector -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Gap Between Merged Clips"
-                android:textColor="@color/text_muted"
-                android:textSize="11sp"
-                android:layout_marginBottom="6dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="10dp">
-
-                <TextView
-                    android:id="@+id/chipGapNone"
-                    android:layout_width="0dp"
-                    android:layout_height="32dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_pill_mint"
-                    android:gravity="center"
-                    android:text="0.0s Seamless"
-                    android:textColor="@color/text_on_mint"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/chipGapBreath"
-                    android:layout_width="0dp"
-                    android:layout_height="32dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/bg_pill_surface"
-                    android:gravity="center"
-                    android:text="0.3s Breath"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/chipGapPause"
-                    android:layout_width="0dp"
-                    android:layout_height="32dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/bg_pill_surface"
-                    android:gravity="center"
-                    android:text="0.6s Pause"
-                    android:textColor="@color/text_secondary"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>

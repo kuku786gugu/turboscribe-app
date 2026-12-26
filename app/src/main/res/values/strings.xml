@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TurboScribe Pro v5.2</string>
+    <string name="app_name">TurboScribe Pro v5.3</string>
     <string name="brand_title">TurboScribe</string>
-    <string name="brand_badge">PRO v5.2</string>
+    <string name="brand_badge">PRO v5.4</string>
     <string name="offline_status">100% OFFLINE</string>
     <string name="tab_sync">Sync 13A</string>
     <string name="tab_merge">Merge</string>
@@ -19,5 +19,5 @@
     <string name="btn_save_srt">Save .SRT</string>
     <string name="btn_add_clips">+ Add Audio Clips</string>
     <string name="btn_merge_and_sync">Merge, Save &amp; Load to Sync</string>
-    <string name="btn_merge_only">Merge &amp; Save .WAV Only</string>
+    <string name="btn_merge_only">Merge &amp; Save Only</string>
 </resources>

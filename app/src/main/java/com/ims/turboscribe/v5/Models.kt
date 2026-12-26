@@ -33,7 +33,17 @@ data class BeatItem(
 data class MergeClipItem(
     val uri: Uri,
     val displayName: String,
-    val durationMs: Long
+    val durationMs: Long,
+    val sampleRate: Int = 44100,
+    val channelCount: Int = 2,
+    val mimeType: String = ""
+)
+
+data class MergeResult(
+    val outputFileName: String,
+    val mimeType: String,
+    val durationMs: Long,
+    val qualityBadge: String
 )
 
 enum class SplitMode(
@@ -41,7 +51,7 @@ enum class SplitMode(
     val maxCeilingSec: Double
 ) {
     EMOTION_FIRST("Emotion-First", 12.0),
-    SENTENCE_ONLY("1-Sentence", 12.0),
+    STEP_2("Step 2", 12.0),
     DEEP_MICRO("Deep Micro", 12.0)
 }
 
