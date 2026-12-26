@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>TurboScribe Pro v5.5</title>
+<style>
+  :root {
+    --bg: #070D19;
+    --card: #101A2E;
+    --card-border: rgba(56, 189, 248, 0.22);
+    --text: #F1F5F9;
+    --muted: #94A3B8;
+    --aqua: #38BDF8;
+    --gold: #F7D47A;
+    --green: #22C55E;
+    --red: #EF4444;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding-bottom: 36px;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(7, 13, 25, 0.96);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--card-border);
+    padding: 12px 14px 10px;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .brand {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    background: linear-gradient(90deg, var(--aqua), var(--gold));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: var(--aqua);
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .tab-btn {
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: #111C33;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 9px 4px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.08s ease;
+  }
+  .tab-btn:active { transform: scale(0.97); }
+  .tab-btn.active {
+    background: linear-gradient(135deg, #0EA5E9, #2563EB);
+    color: #fff;
+    border-color: transparent;
+  }
+  .container { padding: 12px; max-width: 720px; margin: 0 auto; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 13px;
+    margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--gold);
+    margin: 0 0 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .hint { font-size: 11.5px; color: var(--muted); margin: 0 0 10px; line-height: 1.45; }
+  .mode-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+  .mode-btn {
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: #0B1324;
+    color: var(--text);
+    padding: 10px 6px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+  }
+  .mode-btn small {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .mode-btn.active {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.26), rgba(247, 212, 122, 0.22));
+    border-color: var(--aqua);
+    color: #fff;
+  }
+  .mode-btn.active small { color: var(--gold); }
+  .btn {
+    width: 100%;
+    border: none;
+    border-radius: 11px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--aqua), var(--gold));
+    color: #06101F;
+  }
+  .btn-green { background: #16A34A; color: #fff; }
+  .btn-slate { background: #1E293B; color: #E2E8F0; border: 1px solid rgba(148, 163, 184, 0.28); }
+  .btn-red { background: #DC2626; color: #fff; }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  textarea, input[type="text"] {
+    width: 100%;
+    background: #080F1E;
+    color: var(--text);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 10px;
+    padding: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    font-family: inherit;
+    outline: none;
+  }
+  textarea:focus, input[type="text"]:focus { border-color: var(--aqua); }
+  .audio-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #081020;
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 10px;
+    padding: 9px 11px;
+    margin-top: 8px;
+    font-size: 12px;
+  }
+  audio { width: 100%; margin-top: 8px; height: 38px; }
+  .status {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--aqua);
+    min-height: 18px;
+    font-weight: 600;
+  }
+  .beat-list {
+    max-height: 310px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .beat-item {
+    background: #0A1326;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+  .beat-item:active { border-color: var(--aqua); }
+  .beat-ts {
+    display: inline-block;
+    font-weight: 800;
+    color: var(--gold);
+    margin-right: 6px;
+    font-family: monospace;
+  }
+  .beat-dur {
+    float: right;
+    font-size: 10.5px;
+    color: var(--aqua);
+    font-weight: 700;
+  }
+  .merge-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #0A1326;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 9px;
+    padding: 8px 10px;
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .merge-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini-btn {
+    border: none;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #1E293B;
+    color: #fff;
+    cursor: pointer;
+  }
+  .mini-btn.del { background: #B91C1C; }
+  .pill {
+    display: inline-block;
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.16);
+    color: #4ADE80;
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand-row">
+    <div class="brand">TurboScribe Pro</div>
+    <span class="badge">v5.5 • Offline</span>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="sync">Sync 13A</button>
+    <button class="tab-btn" data-tab="fix">Fix Text</button>
+    <button class="tab-btn" data-tab="export">Export</button>
+    <button class="tab-btn" data-tab="merge">Merge</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- TAB 1: SYNC 13A -->
+  <div id="tab-sync" class="panel active">
+    <div class="card">
+      <div class="card-title">
+        <span>1. Upload Voiceover Audio</span>
+        <span class="pill">0-AI Offline</span>
+      </div>
+      <p class="hint">MP3, WAV, M4A, OGG — any length (20 sec to 2+ hours). Stays 100% offline on phone.</p>
+      <input id="audioInput" type="file" accept="*/*" style="display:none" />
+      <button class="btn btn-slate" id="pickAudioBtn">Select Audio File</button>
+      <div id="audioMeta" class="audio-meta" style="display:none">
+        <span id="audioFileName" style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:65%"></span>
+        <span id="audioDurLabel" style="color:var(--gold);font-weight:800">0:00</span>
+      </div>
+      <audio id="audioPlayer" controls style="display:none"></audio>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>2. Sync Mode</span>
+        <span id="modeBadge" class="badge">Deep Micro v5.5</span>
+      </div>
+      <div class="mode-grid">
+        <button class="mode-btn" data-mode="emotion">
+          Emotion-First
+          <small>4–8s Drama</small>
+        </button>
+        <button class="mode-btn" data-mode="step2">
+          Step 2
+          <small>3–6s (Max 12s)</small>
+        </button>
+        <button class="mode-btn active" data-mode="deep">
+          Deep Micro
+          <small>1.5–3.5s Clean</small>
+        </button>
+      </div>
+      <p id="modeDesc" class="hint">
+        Deep Micro v5.5: Fast 1.5–3.5s readable micro-beats (zero broken 1–2 word fragments), 60ms micro breath-dip voice snap for dead-silence-removed audio, zero-gap continuity locked to exact audio end.
+      </p>
+      <textarea id="scriptInput" rows="7" placeholder="Yahan apni 13A Hindi script (plain text, bina timestamps ke) paste karo..."></textarea>
+      <div style="margin-top:10px">
+        <button class="btn btn-primary" id="analyzeBtn">Analyze &amp; Lock Timestamps (Offline)</button>
+      </div>
+      <div id="syncStatus" class="status"></div>
+    </div>
+
+    <div id="resultsCard" class="card" style="display:none">
+      <div class="card-title">
+        <span id="resultsCount">0 Beats Ready</span>
+        <span class="pill">Tap Beat to Play</span>
+      </div>
+      <div id="beatList" class="beat-list"></div>
+      <div class="btn-row">
+        <button class="btn btn-green" id="quickCopySame">Copy Sameformat</button>
+        <button class="btn btn-slate" id="goExportBtn">Open Export Tab</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: FIX TEXT -->
+  <div id="tab-fix" class="panel">
+    <div class="card">
+      <div class="card-title">
+        <span>Offline Hindi Auto-Fix &amp; Name Lock</span>
+        <span class="pill">Locks Timestamps</span>
+      </div>
+      <p class="hint">Removes Whisper outro hallucinations and fixes Indian fantasy spellings while keeping every (0:00) timestamp untouched.</p>
+      <textarea id="fixDict" rows="3" placeholder="Optional custom replacements (one per line):&#10;महापरलय=महाप्रलय&#10;काल समराट=काल-सम्राट&#10;सूर्य नगर=सूर्यनगर"></textarea>
+      <textarea id="fixInput" rows="7" style="margin-top:8px" placeholder="Paste raw timestamped transcript here (or pull from Sync 13A)..."></textarea>
+      <div class="btn-row">
+        <button class="btn btn-slate" id="pullToFixBtn">Pull Synced Text</button>
+        <button class="btn btn-primary" id="runFixBtn">Auto-Fix Hindi Text</button>
+      </div>
+      <textarea id="fixOutput" rows="6" style="margin-top:8px" placeholder="Cleaned output appears here..."></textarea>
+      <div class="btn-row">
+        <button class="btn btn-green" id="copyFixedBtn">Copy Fixed</button>
+        <button class="btn btn-slate" id="applyFixedToExportBtn">Send to Export</button>
+      </div>
+      <div id="fixStatus" class="status"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: EXPORT -->
+  <div id="tab-export" class="panel">
+    <div class="card">
+      <div class="card-title">
+        <span>Sameformat Inline .TXT</span>
+        <span class="pill">Zero Numbering</span>
+      </div>
+      <textarea id="outSameformat" rows="5" readonly placeholder="(0:00) ... (0:03) ..."></textarea>
+      <div class="btn-row">
+        <button class="btn btn-green" id="copySameBtn">Copy .TXT</button>
+        <button class="btn btn-primary" id="saveSameBtn">Save .TXT</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>No-Number Hindi .SRT</span>
+        <span class="pill">Zero-Gap Sync</span>
+      </div>
+      <textarea id="outSrtHindi" rows="5" readonly placeholder="00:00:00,000 --> 00:00:03,100"></textarea>
+      <div class="btn-row">
+        <button class="btn btn-green" id="copySrtHiBtn">Copy Hindi .SRT</button>
+        <button class="btn btn-primary" id="saveSrtHiBtn">Save Hindi .SRT</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Offline Hinglish .SRT (No-Number)</span>
+        <span class="pill">0-AI Roman</span>
+      </div>
+      <textarea id="outSrtHinglish" rows="5" readonly placeholder="00:00:00,000 --> 00:00:03,100"></textarea>
+      <div class="btn-row">
+        <button class="btn btn-green" id="copySrtEnBtn">Copy Hinglish .SRT</button>
+        <button class="btn btn-primary" id="saveSrtEnBtn">Save Hinglish .SRT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: MERGE -->
+  <div id="tab-merge" class="panel">
+    <div class="card">
+      <div class="card-title">
+        <span>Same-Quality Audio Merger</span>
+        <span class="pill">0% Quality Drop</span>
+      </div>
+      <p class="hint">Direct bit-for-bit join: MP3 → same MP3, M4A → same M4A, WAV → same original Hz &amp; Stereo WAV. No forced 44.1kHz conversion.</p>
+      <button class="btn btn-slate" id="pickMergeBtn">+ Select Audio Files (2 or more)</button>
+      <div id="mergeList"></div>
+      <input id="mergeOutName" type="text" style="margin-top:10px" placeholder="Output file name (optional, e.g. Episode_01_Full)" />
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn btn-red" id="clearMergeBtn">Clear List</button>
+        <button class="btn btn-primary" id="runMergeBtn">Merge Same Quality</button>
+      </div>
+      <div id="mergeStatus" class="status"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  const state = {
+    mode: "deep",
+    audioFile: null,
+    audioUrl: null,
+    audioDuration: 0,
+    rmsFrames: null,
+    rmsStepSec: 0.01,
+    beats: []
+  };
+
+  const MODE_INFO = {
+    emotion: {
+      badge: "Emotion-First",
+      desc: "Emotion-First: Expressive 4–8s dramatic beats aligned to major Hindi punctuation and voice pauses."
+    },
+    step2: {
+      badge: "Step 2",
+      desc: "Step 2: Direct 0:00 to exact audio-end lock, 3–6s (max 12s) Dialogue-First Short-Beat pacing with 80ms micro breath-dip snapping."
+    },
+    deep: {
+      badge: "Deep Micro v5.5",
+      desc: "Deep Micro v5.5: Fast 1.5–3.5s readable micro-beats (zero broken 1–2 word fragments), 60ms micro breath-dip voice snap for dead-silence-removed audio, zero-gap continuity locked to exact audio end."
+    }
+  };
+
+  // Tab switching
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // Mode switching
+  document.querySelectorAll(".mode-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.mode = btn.dataset.mode;
+      document.getElementById("modeBadge").textContent = MODE_INFO[state.mode].badge;
+      document.getElementById("modeDesc").textContent = MODE_INFO[state.mode].desc;
+    });
+  });
+
+  function fmtShort(sec) {
+    const s = Math.max(0, Math.round(sec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    const rs = r < 10 ? "0" + r : "" + r;
+    if (h > 0) {
+      const ms = m < 10 ? "0" + m : "" + m;
+      return h + ":" + ms + ":" + rs;
+    }
+    return m + ":" + rs;
+  }
+
+  function fmtSrtTime(sec) {
+    const msTotal = Math.max(0, Math.round(sec * 1000));
+    const h = Math.floor(msTotal / 3600000);
+    const m = Math.floor((msTotal % 3600000) / 60000);
+    const s = Math.floor((msTotal % 60000) / 1000);
+    const ms = msTotal % 1000;
+    const p2 = n => (n < 10 ? "0" + n : "" + n);
+    const p3 = n => (n < 10 ? "00" + n : n < 100 ? "0" + n : "" + n);
+    return p2(h) + ":" + p2(m) + ":" + p2(s) + "," + p3(ms);
+  }
+
+  // Audio upload & offline RMS energy analysis (10ms frame resolution)
+  const audioInput = document.getElementById("audioInput");
+  const audioPlayer = document.getElementById("audioPlayer");
+  document.getElementById("pickAudioBtn").addEventListener("click", () => audioInput.click());
+
+  audioInput.addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    state.audioFile = file;
+    state.rmsFrames = null;
+    if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+    state.audioUrl = URL.createObjectURL(file);
+    audioPlayer.src = state.audioUrl;
+    audioPlayer.style.display = "block";
+    document.getElementById("audioMeta").style.display = "flex";
+    document.getElementById("audioFileName").textContent = file.name;
+    setStatus("syncStatus", "Loading audio waveform offline...");
+
+    audioPlayer.onloadedmetadata = () => {
+      if (isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
+        state.audioDuration = audioPlayer.duration;
+        document.getElementById("audioDurLabel").textContent = fmtShort(state.audioDuration);
+      }
+    };
+
+    try {
+      const arrayBuf = await file.arrayBuffer();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+      state.audioDuration = decoded.duration;
+      document.getElementById("audioDurLabel").textContent = fmtShort(state.audioDuration);
+
+      // Compute 10ms RMS energy envelope offline
+      const sr = decoded.sampleRate;
+      const ch0 = decoded.getChannelData(0);
+      const stepSamples = Math.max(1, Math.floor(sr * 0.01));
+      const frameCount = Math.ceil(ch0.length / stepSamples);
+      const rms = new Float32Array(frameCount);
+      for (let i = 0; i < frameCount; i++) {
+        const start = i * stepSamples;
+        const end = Math.min(ch0.length, start + stepSamples);
+        let sum = 0;
+        for (let j = start; j < end; j++) {
+          const v = ch0[j];
+          sum += v * v;
+        }
+        rms[i] = Math.sqrt(sum / Math.max(1, end - start));
+      }
+      state.rmsFrames = rms;
+      state.rmsStepSec = stepSamples / sr;
+      try { await ctx.close(); } catch (_) {}
+      setStatus("syncStatus", "Audio ready (" + fmtShort(state.audioDuration) + ") • 10ms offline waveform locked.");
+    } catch (err) {
+      setStatus("syncStatus", "Audio loaded (" + fmtShort(state.audioDuration) + ") • Using Hindi syllable-speed sync.");
+    }
+  });
+
+  function setStatus(id, msg) {
+    document.getElementById(id).textContent = msg;
+  }
+
+  function countHindiSyllableWeight(text) {
+    const clean = text.replace(/\s+/g, " ").trim();
+    if (!clean) return 1;
+    let weight = 0;
+    for (let i = 0; i < clean.length; i++) {
+      const code = clean.charCodeAt(i);
+      if (code >= 0x0900 && code <= 0x097F) {
+        // Devanagari matras/halant count slightly less than base consonants/vowels
+        if ((code >= 0x093E && code <= 0x094D) || code === 0x0902 || code === 0x0901) {
+          weight += 0.45;
+        } else {
+          weight += 1.05;
+        }
+      } else if (/[a-zA-Z0-9]/.test(clean[i])) {
+        weight += 0.7;
+      } else if (/[।!?—]/.test(clean[i])) {
+        weight += 2.2;
+      } else if (/[,;:]/.test(clean[i])) {
+        weight += 1.1;
+      }
+    }
+    return Math.max(1, weight);
+  }
+
+  function wordCount(str) {
+    return str.trim().split(/\s+/).filter(Boolean).length;
+  }
+
+  function isStandalonePunch(str) {
+    const t = str.trim();
+    return /[!?।]$/.test(t) && wordCount(t) >= 2;
+  }
+
+  /** Split raw Hindi script into candidate visual/dialogue beats according to selected mode. */
+  function segmentScript(rawText, totalSec, mode) {
+    const normalized = rawText
+      .replace(/\r\n/g, "\n")
+      .replace(/\(\d+:\d+(?::\d+)?\)/g, " ")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n+/g, "\n")
+      .trim();
+
+    if (!normalized) return [];
+
+    // First split on strong sentence boundaries (preserving punctuation)
+    const rawSentences = [];
+    const lines = normalized.split("\n");
+    for (const line of lines) {
+      const parts = line.split(/(?<=[।!?])\s+/);
+      for (const p of parts) {
+        const t = p.trim();
+        if (t) rawSentences.push(t);
+      }
+    }
+
+    const totalWeight = rawSentences.reduce((acc, s) => acc + countHindiSyllableWeight(s), 0) || 1;
+    const secPerWeight = totalSec / totalWeight;
+
+    // Mode parameters
+    const cfg = mode === "deep"
+      ? { minDur: 1.5, targetDur: 2.5, maxDur: 3.6, minWords: 3, splitConnectors: true }
+      : mode === "step2"
+        ? { minDur: 2.8, targetDur: 4.5, maxDur: 6.2, hardMax: 11.8, minWords: 4, splitConnectors: true }
+        : { minDur: 3.8, targetDur: 6.0, maxDur: 8.5, minWords: 5, splitConnectors: false };
+
+    const connectorRegex = /\s+(?=(?:लेकिन|पर|मगर|तभी|अचानक|फिर|और|क्योंकि|जबकि|जैसे ही|ताकि|वरना)\b)/g;
+
+    const pieces = [];
+    for (const sent of rawSentences) {
+      const est = countHindiSyllableWeight(sent) * secPerWeight;
+      if (est <= cfg.maxDur || wordCount(sent) <= cfg.minWords + 1) {
+        pieces.push(sent);
+        continue;
+      }
+
+      // Split on dash / comma / Hindi connectors first
+      let sub = sent.split(/(?<=[—,:;])\s+/).filter(Boolean);
+      if (cfg.splitConnectors) {
+        const expanded = [];
+        for (const chunk of sub) {
+          const cEst = countHindiSyllableWeight(chunk) * secPerWeight;
+          if (cEst > cfg.maxDur && wordCount(chunk) >= cfg.minWords * 2) {
+            const byConn = chunk.split(connectorRegex).map(x => x.trim()).filter(Boolean);
+            expanded.push(...byConn);
+          } else {
+            expanded.push(chunk);
+          }
+        }
+        sub = expanded;
+      }
+
+      // If any clause is still longer than maxDur, split cleanly near midpoint on word boundary
+      const balanced = [];
+      for (const chunk of sub) {
+        const cEst = countHindiSyllableWeight(chunk) * secPerWeight;
+        const limit = cfg.hardMax || cfg.maxDur * 1.15;
+        if (cEst > limit && wordCount(chunk) >= cfg.minWords * 2) {
+          const words = chunk.split(/\s+/);
+          const nSplits = Math.max(2, Math.round(cEst / cfg.targetDur));
+          const per = Math.ceil(words.length / nSplits);
+          for (let i = 0; i < words.length; i += per) {
+            const slice = words.slice(i, i + per).join(" ").trim();
+            if (slice) balanced.push(slice);
+          }
+        } else {
+          balanced.push(chunk);
+        }
+      }
+      pieces.push(...balanced);
+    }
+
+    // Zero-Broken-Words Guard: merge any 1-2 word orphan fragments cleanly into neighbor
+    const merged = [];
+    for (let i = 0; i < pieces.length; i++) {
+      const cur = pieces[i].trim();
+      if (!cur) continue;
+      const wc = wordCount(cur);
+      const est = countHindiSyllableWeight(cur) * secPerWeight;
+      const isTooShort = (wc < cfg.minWords && !isStandalonePunch(cur)) || (est < cfg.minDur * 0.72 && !isStandalonePunch(cur));
+
+      if (isTooShort && merged.length > 0) {
+        const prevEst = countHindiSyllableWeight(merged[merged.length - 1]) * secPerWeight;
+        if (prevEst + est <= (cfg.hardMax || cfg.maxDur * 1.45)) {
+          merged[merged.length - 1] = (merged[merged.length - 1] + " " + cur).trim();
+          continue;
+        }
+      }
+      if (isTooShort && i + 1 < pieces.length) {
+        pieces[i + 1] = (cur + " " + pieces[i + 1]).trim();
+        continue;
+      }
+      merged.push(cur);
+    }
+
+    // Final check on last item so no tiny orphan sits at end
+    if (merged.length >= 2) {
+      const last = merged[merged.length - 1];
+      if (wordCount(last) < cfg.minWords && !isStandalonePunch(last)) {
+        merged[merged.length - 2] = (merged[merged.length - 2] + " " + last).trim();
+        merged.pop();
+      }
+    }
+
+    return merged;
+  }
+
+  /**
+   * Snap a syllable-weighted target timestamp to the nearest genuine 60ms/80ms micro breath-dip
+   * in the offline 10ms RMS waveform (works even on dead-silence-removed audio!).
+   */
+  function snapToMicroDip(targetSec, minSec, maxSec, dipWindowMs) {
+    if (!state.rmsFrames || state.rmsFrames.length < 20) return targetSec;
+    const step = state.rmsStepSec;
+    const winFrames = Math.max(2, Math.round((dipWindowMs / 1000) / step));
+    const searchRadius = Math.min(1.1, (maxSec - minSec) * 0.35);
+    const startIdx = Math.max(winFrames, Math.floor(Math.max(minSec, targetSec - searchRadius) / step));
+    const endIdx = Math.min(state.rmsFrames.length - winFrames - 1, Math.ceil(Math.min(maxSec, targetSec + searchRadius) / step));
+    if (endIdx <= startIdx) return targetSec;
+
+    let bestIdx = Math.round(targetSec / step);
+    let bestScore = Infinity;
+    const targetIdx = targetSec / step;
+
+    for (let i = startIdx; i <= endIdx; i++) {
+      let avg = 0;
+      for (let k = -Math.floor(winFrames / 2); k <= Math.floor(winFrames / 2); k++) {
+        avg += state.rmsFrames[i + k] || 0;
+      }
+      avg /= (winFrames + 1);
+      // Combine low energy + proximity to syllable target so we never jump wildly
+      const distPenalty = Math.abs(i - targetIdx) * step * 0.035;
+      const score = avg + distPenalty;
+      if (score < bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+    const snapped = bestIdx * step;
+    return Math.max(minSec, Math.min(maxSec, snapped));
+  }
+
+  function buildTimestamps(segments, totalSec, mode) {
+    if (!segments.length || totalSec <= 0) return [];
+    const weights = segments.map(countHindiSyllableWeight);
+    const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+    const dipMs = mode === "deep" ? 60 : mode === "step2" ? 80 : 110;
+    const minBeat = mode === "deep" ? 1.0 : mode === "step2" ? 1.6 : 2.2;
+
+    const boundaries = [0];
+    let cumW = 0;
+    for (let i = 0; i < segments.length - 1; i++) {
+      cumW += weights[i];
+      const rawT = (cumW / totalW) * totalSec;
+      const prevT = boundaries[boundaries.length - 1];
+      const remaining = segments.length - 1 - i;
+      const minAllowed = prevT + Math.min(minBeat, (totalSec - prevT) / (remaining + 1));
+      const maxAllowed = totalSec - remaining * Math.min(minBeat, 0.8);
+      const snapped = snapToMicroDip(rawT, minAllowed, maxAllowed, dipMs);
+      boundaries.push(snapped);
+    }
+    boundaries.push(totalSec);
+
+    // Zero-gap continuity: beat[i].end === beat[i+1].start, final beat locked to exact totalSec
+    const beats = [];
+    for (let i = 0; i < segments.length; i++) {
+      beats.push({
+        start: boundaries[i],
+        end: boundaries[i + 1],
+        text: segments[i]
+      });
+    }
+    return beats;
+  }
+
+  // Offline Devanagari -> Roman Hinglish transliterator (0-AI)
+  const DEV_VOWELS = {
+    "अ":"a","आ":"aa","इ":"i","ई":"ee","उ":"u","ऊ":"oo","ऋ":"ri","ए":"e","ऐ":"ai","ओ":"o","औ":"au"
+  };
+  const DEV_MATRAS = {
+    "ा":"aa","ि":"i","ी":"ee","ु":"u","ू":"oo","ृ":"ri","े":"e","ै":"ai","ो":"o","ौ":"au","ं":"n","ँ":"n","ः":"h"
+  };
+  const DEV_CONS = {
+    "क":"k","ख":"kh","ग":"g","घ":"gh","ङ":"ng","च":"ch","छ":"chh","ज":"j","झ":"jh","ञ":"ny",
+    "ट":"t","ठ":"th","ड":"d","ढ":"dh","ण":"n","त":"t","थ":"th","द":"d","ध":"dh","न":"n",
+    "प":"p","फ":"ph","ब":"b","भ":"bh","म":"m","य":"y","र":"r","ल":"l","व":"v","श":"sh",
+    "ष":"sh","स":"s","ह":"h","क़":"q","ख़":"kh","ग़":"gh","ज़":"z","ड़":"r","ढ़":"rh","फ़":"f"
+  };
+
+  function toHinglish(text) {
+    let out = "";
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      const next = text[i + 1] || "";
+      if (ch === "।") { out += "."; continue; }
+      if (DEV_VOWELS[ch]) { out += DEV_VOWELS[ch]; continue; }
+      if (DEV_CONS[ch]) {
+        out += DEV_CONS[ch];
+        if (next === "्") {
+          i++;
+        } else if (DEV_MATRAS[next]) {
+          out += DEV_MATRAS[next];
+          i++;
+        } else if (next && (DEV_CONS[next] || DEV_VOWELS[next])) {
+          out += "a";
+        }
+        continue;
+      }
+      if (DEV_MATRAS[ch]) { out += DEV_MATRAS[ch]; continue; }
+      if (ch === "्") continue;
+      out += ch;
+    }
+    return out.replace(/\s+/g, " ").trim();
+  }
+
+  function renderBeatsAndExports() {
+    const beats = state.beats;
+    const list = document.getElementById("beatList");
+    list.innerHTML = "";
+    document.getElementById("resultsCard").style.display = beats.length ? "block" : "none";
+    document.getElementById("resultsCount").textContent = beats.length + " Beats • End " + fmtShort(state.audioDuration);
+
+    beats.forEach((b) => {
+      const div = document.createElement("div");
+      div.className = "beat-item";
+      const dur = (b.end - b.start).toFixed(1) + "s";
+      div.innerHTML = '<span class="beat-ts">(' + fmtShort(b.start) + ')</span>' +
+        '<span class="beat-dur">' + dur + '</span>' +
+        escapeHtml(b.text);
+      div.addEventListener("click", () => {
+        if (state.audioUrl) {
+          audioPlayer.currentTime = b.start;
+          audioPlayer.play().catch(() => {});
+        }
+      });
+      list.appendChild(div);
+    });
+
+    // 1. Sameformat .TXT (continuous inline, no numbering, no -->)
+    const sameformat = beats.map(b => "(" + fmtShort(b.start) + ") " + b.text).join(" ");
+    document.getElementById("outSameformat").value = sameformat;
+
+    // 2. No-Number Hindi .SRT
+    const srtHi = beats.map(b => fmtSrtTime(b.start) + " --> " + fmtSrtTime(b.end) + "\n" + b.text).join("\n\n");
+    document.getElementById("outSrtHindi").value = srtHi;
+
+    // 3. No-Number Hinglish .SRT
+    const srtEn = beats.map(b => fmtSrtTime(b.start) + " --> " + fmtSrtTime(b.end) + "\n" + toHinglish(b.text)).join("\n\n");
+    document.getElementById("outSrtHinglish").value = srtEn;
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  document.getElementById("analyzeBtn").addEventListener("click", () => {
+    const raw = document.getElementById("scriptInput").value.trim();
+    if (!raw) {
+      setStatus("syncStatus", "Please paste your Hindi 13A dialogue script first.");
+      return;
+    }
+    let dur = state.audioDuration;
+    if (!dur || dur <= 0) {
+      // Fallback estimate if user tests without uploading audio
+      dur = Math.max(5, Math.round(wordCount(raw) / 2.5));
+      state.audioDuration = dur;
+      setStatus("syncStatus", "No audio uploaded — estimated " + fmtShort(dur) + ". Upload audio for exact voice snap.");
+    }
+    const segs = segmentScript(raw, dur, state.mode);
+    state.beats = buildTimestamps(segs, dur, state.mode);
+    renderBeatsAndExports();
+    const avg = state.beats.length ? (dur / state.beats.length).toFixed(1) : "0";
+    setStatus("syncStatus", "Done! " + state.beats.length + " beats (" + MODE_INFO[state.mode].badge + ", avg " + avg + "s) locked to " + fmtShort(dur) + ".");
+  });
+
+  function copyVal(text) {
+    if (!text) return;
+    if (window.AndroidBridge && window.AndroidBridge.copyText) {
+      window.AndroidBridge.copyText(text);
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+  }
+
+  function saveVal(fileName, text, mime) {
+    if (!text) return;
+    if (window.AndroidBridge && window.AndroidBridge.saveTextFile) {
+      window.AndroidBridge.saveTextFile(fileName, text, mime);
+    } else {
+      const blob = new Blob([text], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName;
+      a.click();
+    }
+  }
+
+  document.getElementById("quickCopySame").addEventListener("click", () => copyVal(document.getElementById("outSameformat").value));
+  document.getElementById("goExportBtn").addEventListener("click", () => document.querySelector('[data-tab="export"]').click());
+
+  document.getElementById("copySameBtn").addEventListener("click", () => copyVal(document.getElementById("outSameformat").value));
+  document.getElementById("saveSameBtn").addEventListener("click", () => saveVal("TurboScribe_Sameformat.txt", document.getElementById("outSameformat").value, "text/plain"));
+
+  document.getElementById("copySrtHiBtn").addEventListener("click", () => copyVal(document.getElementById("outSrtHindi").value));
+  document.getElementById("saveSrtHiBtn").addEventListener("click", () => saveVal("TurboScribe_Hindi.srt", document.getElementById("outSrtHindi").value, "application/x-subrip"));
+
+  document.getElementById("copySrtEnBtn").addEventListener("click", () => copyVal(document.getElementById("outSrtHinglish").value));
+  document.getElementById("saveSrtEnBtn").addEventListener("click", () => saveVal("TurboScribe_Hinglish.srt", document.getElementById("outSrtHinglish").value, "application/x-subrip"));
+
+  // TAB 2: Fix Text (Offline Hindi Auto-Fix + Hallucination Filter)
+  const HALLUCINATIONS = [
+    /प्रशान देखाया जाता है/g,
+    /धन्यवाद देखने के लिए/g,
+    /सब्सक्राइब करें/g,
+    /Amara\.org/gi,
+    /Thank you for watching\.?/gi
+  ];
+
+  document.getElementById("pullToFixBtn").addEventListener("click", () => {
+    document.getElementById("fixInput").value = document.getElementById("outSameformat").value;
+    setStatus("fixStatus", "Pulled latest Sameformat text.");
+  });
+
+  document.getElementById("runFixBtn").addEventListener("click", () => {
+    let txt = document.getElementById("fixInput").value;
+    if (!txt.trim()) {
+      setStatus("fixStatus", "Paste text to fix first.");
+      return;
+    }
+    for (const rx of HALLUCINATIONS) txt = txt.replace(rx, "");
+    const dictLines = document.getElementById("fixDict").value.split("\n");
+    let count = 0;
+    for (const line of dictLines) {
+      const idx = line.indexOf("=");
+      if (idx > 0) {
+        const from = line.slice(0, idx).trim();
+        const to = line.slice(idx + 1).trim();
+        if (from) {
+          const parts = txt.split(from);
+          if (parts.length > 1) {
+            count += parts.length - 1;
+            txt = parts.join(to);
+          }
+        }
+      }
+    }
+    txt = txt.replace(/\s+/g, " ").trim();
+    document.getElementById("fixOutput").value = txt;
+    setStatus("fixStatus", "Fixed cleanly (" + count + " spelling replacements, all timestamps locked).");
+  });
+
+  document.getElementById("copyFixedBtn").addEventListener("click", () => copyVal(document.getElementById("fixOutput").value));
+  document.getElementById("applyFixedToExportBtn").addEventListener("click", () => {
+    const fixed = document.getElementById("fixOutput").value.trim();
+    if (!fixed) return;
+    document.getElementById("outSameformat").value = fixed;
+    setStatus("fixStatus", "Updated Export Sameformat .TXT!");
+  });
+
+  // TAB 4: Native Same-Quality Audio Merger
+  let mergeItems = [];
+  window.onNativeMergeList = function(jsonStr) {
+    try {
+      mergeItems = JSON.parse(jsonStr);
+    } catch (_) {
+      mergeItems = [];
+    }
+    const box = document.getElementById("mergeList");
+    box.innerHTML = "";
+    mergeItems.forEach((item, idx) => {
+      const row = document.createElement("div");
+      row.className = "merge-item";
+      row.innerHTML =
+        '<span class="merge-name">' + (idx + 1) + '. ' + escapeHtml(item.name) + '</span>' +
+        '<button class="mini-btn" data-act="up">▲</button>' +
+        '<button class="mini-btn" data-act="down">▼</button>' +
+        '<button class="mini-btn del" data-act="del">✕</button>';
+      row.querySelector('[data-act="up"]').addEventListener("click", () => window.AndroidBridge && window.AndroidBridge.moveMergeAudio(idx, -1));
+      row.querySelector('[data-act="down"]').addEventListener("click", () => window.AndroidBridge && window.AndroidBridge.moveMergeAudio(idx, 1));
+      row.querySelector('[data-act="del"]').addEventListener("click", () => window.AndroidBridge && window.AndroidBridge.removeMergeAudio(idx));
+      box.appendChild(row);
+    });
+    setStatus("mergeStatus", mergeItems.length + " audio file(s) ready.");
+  };
+
+  window.onNativeMergeDone = function(jsonStr) {
+    try {
+      const res = JSON.parse(jsonStr);
+      if (res.success) {
+        const mb = (res.sizeBytes / (1024 * 1024)).toFixed(2);
+        setStatus("mergeStatus", "Saved: Downloads/" + res.fileName + " (" + mb + " MB • " + res.formatLabel + ")");
+      } else {
+        setStatus("mergeStatus", "Error: " + (res.error || "Merge failed"));
+      }
+    } catch (_) {
+      setStatus("mergeStatus", "Merge finished.");
+    }
+  };
+
+  document.getElementById("pickMergeBtn").addEventListener("click", () => {
+    if (window.AndroidBridge && window.AndroidBridge.pickMergeAudioFiles) {
+      window.AndroidBridge.pickMergeAudioFiles();
+    } else {
+      setStatus("mergeStatus", "Native merger runs inside Android APK.");
+    }
+  });
+  document.getElementById("clearMergeBtn").addEventListener("click", () => {
+    if (window.AndroidBridge && window.AndroidBridge.clearMergeAudio) {
+      window.AndroidBridge.clearMergeAudio();
+    }
+  });
+  document.getElementById("runMergeBtn").addEventListener("click", () => {
+    if (mergeItems.length < 2) {
+      setStatus("mergeStatus", "Select at least 2 audio files first.");
+      return;
+    }
+    setStatus("mergeStatus", "Merging same quality (0% drop)...");
+    const name = document.getElementById("mergeOutName").value.trim();
+    if (window.AndroidBridge && window.AndroidBridge.runSameQualityMerge) {
+      window.AndroidBridge.runSameQualityMerge(name);
+    }
+  });
+})();
+</script>
+</body>
+</html>

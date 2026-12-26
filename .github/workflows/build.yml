@@ -1,8 +1,8 @@
-name: Build TurboScribe Pro v5.3 APK
+name: Build TurboScribe Pro v5.5 APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
@@ -24,17 +24,13 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon
 
-      - name: Rename APK to TurboScribePro.apk
-        run: |
-          mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/TurboScribePro.apk
-          ls -lh dist/TurboScribePro.apk
+      - name: Prepare TurboScribePro.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk TurboScribePro.apk
 
-      - name: Upload TurboScribePro-APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: TurboScribePro-APK
-          path: dist/TurboScribePro.apk
-          if-no-files-found: error
+          path: TurboScribePro.apk
